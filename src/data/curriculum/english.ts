@@ -1,10 +1,30 @@
 import { EnglishDailyDrill } from '../../types/journal';
+import {
+  EXTRA_GRAMMAR_EXERCISES,
+  EXTRA_SENTENCE_FIXES,
+  EXTRA_SPOKEN_SENTENCE_SETS,
+  EXTRA_VOCAB_ITEM_SETS,
+} from './englishVocabExtra';
 
 export interface EnglishVocabItem {
   word: string;
   meaning: string;
   example: string;
 }
+
+export interface EnglishRubricCriterion {
+  key: 'grammar' | 'fluency' | 'pronunciation' | 'confidence' | 'clarity';
+  label: string;
+  guide: string;
+}
+
+export const ENGLISH_RUBRIC_CRITERIA: EnglishRubricCriterion[] = [
+  { key: 'grammar', label: 'Grammar', guide: 'Did you use correct verb tense and simple clean sentences?' },
+  { key: 'fluency', label: 'Fluency', guide: 'Did you speak smoothly without long stops or restarting often?' },
+  { key: 'pronunciation', label: 'Pronunciation', guide: 'Were tricky or technical words spoken clearly aloud?' },
+  { key: 'confidence', label: 'Confidence', guide: 'Did you keep a steady calm voice without rushing?' },
+  { key: 'clarity', label: 'Clarity', guide: 'Would a beginner friend easily understand your main point?' },
+];
 
 export interface RichEnglishLesson {
   vocabItems: EnglishVocabItem[];
@@ -16,6 +36,7 @@ export interface RichEnglishLesson {
   speakingTopic: string;
   writingExercise: string;
   grammarExercise: string;
+  grammarAnswer: string;
   correctionWrong: string;
   correctionRight: string;
   timeBreakdown: string;
@@ -154,14 +175,15 @@ const SPOKEN_SENTENCE_SETS: string[][] = [
   ],
 ];
 
-const GRAMMAR_EXERCISES: { focus: string; task: string }[] = [
-  { focus: 'Simple Present (facts & habits)', task: 'Write 2 sentences describing what your Python program does every time it runs.' },
-  { focus: 'Simple Past (finished actions)', task: 'Write 2 sentences about one bug or concept you completed yesterday.' },
-  { focus: 'Present Perfect (experience/recent progress)', task: 'Write 2 sentences starting with "I have learned..." and "I have built...".' },
-  { focus: 'Clear Conditionals (if + present, will)', task: 'Write 2 sentences explaining what happens if a user enters invalid input.' },
-  { focus: 'Cause & Effect (because / so)', task: 'Write 2 sentences explaining why you chose a specific data structure or tool.' },
-  { focus: 'Polite Questions (Could you / Would it)', task: 'Write 2 polite questions you could ask a senior engineer during a code review.' },
-  { focus: 'Comparison (faster than / simpler than)', task: 'Write 2 sentences comparing two approaches (for example, list vs set, or float vs Decimal).' },
+const GRAMMAR_EXERCISES: { focus: string; task: string; exampleAnswer: string }[] = [
+  { focus: 'Simple Present (facts & habits)', task: 'Write 2 sentences describing what your Python program does every time it runs.', exampleAnswer: 'My Python program reads each expense. It calculates the total accurately.' },
+  { focus: 'Simple Past (finished actions)', task: 'Write 2 sentences about one bug or concept you completed yesterday.', exampleAnswer: 'Yesterday I fixed a rounding bug. I tested my script on three cases.' },
+  { focus: 'Present Perfect (experience/recent progress)', task: 'Write 2 sentences starting with "I have learned..." and "I have built...".', exampleAnswer: 'I have learned how dictionaries work. I have built a small CLI tracker.' },
+  { focus: 'Clear Conditionals (if + present, will)', task: 'Write 2 sentences explaining what happens if a user enters invalid input.', exampleAnswer: 'If a user enters a negative amount, the app will reject it safely.' },
+  { focus: 'Cause & Effect (because / so)', task: 'Write 2 sentences explaining why you chose a specific data structure or tool.', exampleAnswer: 'I used a set because lookup is O(1). So duplicate checks stay fast.' },
+  { focus: 'Polite Questions (Could you / Would it)', task: 'Write 2 polite questions you could ask a senior engineer during a code review.', exampleAnswer: 'Could you share one simpler way to structure this helper? Would extra tests help here?' },
+  { focus: 'Comparison (faster than / simpler than)', task: 'Write 2 sentences comparing two approaches (for example, list vs set, or float vs Decimal).', exampleAnswer: 'A set is faster than a list for membership checks. Decimal is safer than float for money.' },
+  ...EXTRA_GRAMMAR_EXERCISES,
 ];
 
 const SENTENCE_FIXES: [string, string][] = [
@@ -230,7 +252,45 @@ const LISTENING_SOURCES: { title: string; task: string; url: string; freeNote: s
     url: 'https://ed.ted.com/',
     freeNote: 'Free educational videos.',
   },
+  {
+    title: 'BBC Learning English — Grammar Reference',
+    task: 'Read 1 short grammar rule card matching today’s focus and complete the mini quiz below it.',
+    url: 'https://www.bbc.co.uk/learningenglish/english/basic_grammar_guide',
+    freeNote: 'Free — official BBC grammar drills.',
+  },
+  {
+    title: 'British Council — Free Listening Practice',
+    task: 'Pick one B1/B2 audio clip (3–5 min), complete the comprehension check, and repeat 2 sentences aloud.',
+    url: 'https://learnenglish.britishcouncil.org/skills/listening',
+    freeNote: 'Free — interactive audio exercises.',
+  },
+  {
+    title: 'VOA Learning English — As It Is',
+    task: 'Listen to one clear slower-paced news report and summarize the main idea aloud in 2 sentences.',
+    url: 'https://learningenglish.voanews.com/',
+    freeNote: 'Free — clear pronunciation practice.',
+  },
+  {
+    title: 'Cambridge English — Write & Improve (Free Tier)',
+    task: 'Draft 4–5 sentences about today’s study topic and check spelling, punctuation, and tense.',
+    url: 'https://writeandimprove.com/',
+    freeNote: 'Free automated writing feedback tier.',
+  },
 ];
+
+const ALL_VOCAB_ITEM_SETS: EnglishVocabItem[][] = [...VOCAB_ITEM_SETS, ...EXTRA_VOCAB_ITEM_SETS];
+const ALL_SPOKEN_SENTENCE_SETS: string[][] = [...SPOKEN_SENTENCE_SETS, ...EXTRA_SPOKEN_SENTENCE_SETS];
+const ALL_SENTENCE_FIXES: [string, string][] = [...SENTENCE_FIXES, ...EXTRA_SENTENCE_FIXES];
+
+export function getEnglishPoolCounts() {
+  return {
+    vocabSets: ALL_VOCAB_ITEM_SETS.length,
+    spokenSets: ALL_SPOKEN_SENTENCE_SETS.length,
+    grammarExercises: GRAMMAR_EXERCISES.length,
+    sentenceFixes: ALL_SENTENCE_FIXES.length,
+    listeningSources: LISTENING_SOURCES.length,
+  };
+}
 
 export function getRichEnglishLesson(
   dayNumber: number,
@@ -238,9 +298,9 @@ export function getRichEnglishLesson(
   isSunday: boolean,
   isSaturday: boolean
 ): RichEnglishLesson {
-  const vocabItems = VOCAB_ITEM_SETS[(dayNumber - 1) % VOCAB_ITEM_SETS.length];
-  const spokenSentences = SPOKEN_SENTENCE_SETS[(dayNumber - 1) % SPOKEN_SENTENCE_SETS.length];
-  const [correctionWrong, correctionRight] = SENTENCE_FIXES[(dayNumber - 1) % SENTENCE_FIXES.length];
+  const vocabItems = ALL_VOCAB_ITEM_SETS[(dayNumber - 1) % ALL_VOCAB_ITEM_SETS.length];
+  const spokenSentences = ALL_SPOKEN_SENTENCE_SETS[(dayNumber - 1) % ALL_SPOKEN_SENTENCE_SETS.length];
+  const [correctionWrong, correctionRight] = ALL_SENTENCE_FIXES[(dayNumber - 1) % ALL_SENTENCE_FIXES.length];
   const listen = LISTENING_SOURCES[(dayNumber - 1) % LISTENING_SOURCES.length];
   const grammar = GRAMMAR_EXERCISES[(dayNumber - 1) % GRAMMAR_EXERCISES.length];
 
@@ -262,6 +322,7 @@ export function getRichEnglishLesson(
     speakingTopic,
     writingExercise,
     grammarExercise: `${grammar.focus}: ${grammar.task}`,
+    grammarAnswer: grammar.exampleAnswer,
     correctionWrong,
     correctionRight,
     timeBreakdown: '8m vocab & sentences · 10m listening · 5m speaking · 7m writing, grammar & fix',

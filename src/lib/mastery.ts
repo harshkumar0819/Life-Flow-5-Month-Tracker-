@@ -11,6 +11,10 @@ export interface ChapterMasterySummary {
   practical: boolean;
   independent: boolean;
   testPassed: boolean;
+  notebook: boolean;
+  practiceQuestions: boolean;
+  revisionDone: boolean;
+  githubSaved: boolean;
 }
 
 /**
@@ -25,6 +29,10 @@ export function getChapterMasterySummary(
   const practical = Boolean(mastery?.practical);
   const independent = Boolean(mastery?.independent);
   const testPassed = Boolean(mastery?.testPassed);
+  const notebook = Boolean(mastery?.notebook);
+  const practiceQuestions = Boolean(mastery?.practiceQuestions);
+  const revisionDone = Boolean(mastery?.revisionDone);
+  const githubSaved = Boolean(mastery?.githubSaved);
   const count = Number(theory) + Number(practical) + Number(independent) + Number(testPassed);
 
   let status: ChapterStatusLabel = 'Not started';
@@ -36,7 +44,18 @@ export function getChapterMasterySummary(
     status = 'In progress';
   }
 
-  return { count, status, theory, practical, independent, testPassed };
+  return {
+    count,
+    status,
+    theory,
+    practical,
+    independent,
+    testPassed,
+    notebook,
+    practiceQuestions,
+    revisionDone,
+    githubSaved,
+  };
 }
 
 export interface UnfinishedCarryover {

@@ -1,7 +1,12 @@
 import { DayPlan, SubjectKey } from '../../types/journal';
 import { MONTH_ROADMAP } from '../curriculum';
 import { getWhereToPractice } from '../practice';
+import { getRichBlenderLesson } from './blender';
+import { getSubjectChapter } from './chapters';
 import { EnglishVocabItem, getRichEnglishLesson } from './english';
+import { getDailyPracticeQuestions, TopicPracticeQuestion } from './practiceQuestions';
+import { getProjectDbSpec } from './projectDbChanges';
+import { STARTER_EXAMPLE_META, StarterExampleMeta } from './starterMeta';
 import {
   getBlenderRichGuide,
   getChapterMeta,
@@ -17,6 +22,14 @@ export interface SubjectMissionCard {
   subject: SubjectKey;
   title: string;
   chapter: string;
+  chapterNumber: number;
+  chapterLabel: string;
+  topic: string;
+  objective: string;
+  notebookWork: string;
+  practiceQuestions: string[];
+  dailyRevision: string;
+  showGithubCheck: boolean;
   timeBreakdown: string;
   plannedMinutes: number;
   taskSuffixes: string[]; // exact existing task IDs preserved
@@ -37,22 +50,33 @@ export interface SubjectMissionCard {
   steps: string[];
   /** E. What should I create or practise? */
   createOrPractise: string;
-  /** Optional starter code snippet (Python / SQL / FastAPI / Pytest / Docker) */
+  /** Optional starter code snippet (Python / SQL / FastAPI / Pytest / Docker / JSON / YAML) */
   starterCode?: string;
+  /** Optional Phase 4 metadata (fileType, runEnv, expected, tryIt) for valid raw snippets */
+  starterMeta?: StarterExampleMeta;
   /** Optional worked example & complexity (DSA) */
   workedExample?: { text: string; complexity: string; problemCount: string };
   /** Optional run/test command box (Project) */
-  runAndTest?: { file: string; runCmd: string; testHow: string };
-  /** Optional rich English breakdown (5 vocab + meanings + examples, 5 spoken, grammar, writing) */
+  runAndTest?: { file: string; runCmd: string; testHow: string; dbChange: string; verify: string };
+  /** Optional rich English breakdown (5 vocab + meanings + examples, 5 spoken, grammar + answer, writing) */
   englishDetail?: {
     vocabItems: EnglishVocabItem[];
     spokenSentences: string[];
     grammarExercise: string;
+    grammarAnswer: string;
     writingExercise: string;
     speakingTopic: string;
   };
+  /** Optional Phase 3 laptop-friendly Blender specs */
+  blenderDetail?: {
+    tool: string;
+    settings: string;
+    selfCheck: string;
+  };
   /** Optional 3 understanding questions */
   understandingQuestions?: string[];
+  /** Phase 2: 3 curated topic-specific Q&As with hint, answer & verification */
+  detailedQuestions?: TopicPracticeQuestion[];
   /** F. What should the result look like? */
   expectedResult: string;
   /** G. Test yourself */
@@ -79,9 +103,17 @@ export function buildSubjectMissionCards(
   const dsaPrimary = plan.dsaQuestions[0];
 
   const chapterMeta = getChapterMeta(plan.dayNumber, plan.monthIndex, plan.theme);
+  const pyCh = getSubjectChapter('python', plan.dayNumber);
+  const dsaCh = getSubjectChapter('dsa', plan.dayNumber);
+  const projCh = getSubjectChapter('project', plan.dayNumber);
+  const engCh = getSubjectChapter('english', plan.dayNumber);
+  const blCh = getSubjectChapter('blender', plan.dayNumber);
+  const revCh = getSubjectChapter('revision', plan.dayNumber);
+
   const starterCode = getStarterCodeExample(plan.dayNumber, plan.theme, lesson.followAlongFile);
+  const curatedQAs = getDailyPracticeQuestions(plan.dayNumber);
   const threeQuestions = getThreeUnderstandingQuestions(plan);
-  const dsaGuide = getDsaWorkedGuide(plan.dayNumber, dsaPrimary);
+  const dsaGuide = getDsaWorkedGuide(plan.dayNumber, dsaPrimary, plan.dsaQuestions.length);
   const projectGuide = getProjectRichGuide(plan, monthInfo.projectTitle, lesson.projectSteps[0] ?? 'project files');
   const englishLesson = getRichEnglishLesson(
     plan.dayNumber,
@@ -90,6 +122,18 @@ export function buildSubjectMissionCards(
     plan.isSaturday
   );
   const blenderGuide = getBlenderRichGuide(plan, lesson.blenderFileName);
+  const richBlender = getRichBlenderLesson(plan.dayNumber);
+  const projectDb = getProjectDbSpec(plan.dayNumber);
+
+  const prevDsaTitle = prevPlan?.dsaQuestions[0]?.title;
+  const prevRevLine = prevPlan
+    ? `Recall Day ${prevPlan.dayNumber}: ${prevPlan.theme} (${prevPlan.subtopics[0] ?? prevPlan.theme}).`
+    : 'Day 1 baseline — recall today’s main idea in 2 sentences before closing.';
+
+  const dsaQuestionsList = plan.dsaQuestions.map((q) => {
+    const isRev = q.title.toLowerCase().includes('revision');
+    return `${q.title} (${q.difficulty} · ${q.pattern})${isRev ? ' — solve cold without hints' : ''}`;
+  });
 
   const pythonLearnLinks: VerifiedLink[] = [
     chapterMeta.learn,
@@ -104,8 +148,27 @@ export function buildSubjectMissionCards(
 
   const pythonPracticeLinks: VerifiedLink[] = [chapterMeta.practice];
 
+  const secondaryRevision = plan.dsaQuestions.slice(1).find((q) =>
+    q.title.toLowerCase().includes('revision')
+  );
+  const dsaExtraTip =
+    dsaGuide.revisionNote ??
+    (secondaryRevision
+      ? getDsaWorkedGuide(plan.dayNumber, secondaryRevision, plan.dsaQuestions.length).revisionNote
+      : undefined) ??
+    dsaGuide.stretchChallenge;
+
   const dsaPracticeLinks: VerifiedLink[] = [
     dsaGuide.practiceLink,
+    ...plan.dsaQuestions.slice(1).map((q) => ({
+      title: `${q.title} (${q.difficulty})`,
+      section: q.title.toLowerCase().includes('revision')
+        ? 'Revision — Solve Cold without opening old code or hints'
+        : 'Second problem / warm-up paired with today',
+      url: q.url,
+      timeLabel: '20–30 min',
+      costNote: 'Free problemset (optional paid tiers exist on external platforms).',
+    })),
     {
       title: 'HackerRank Algorithms (Alternative Free Practice)',
       section: 'Warmup & Implementation problems in Python',
@@ -120,6 +183,14 @@ export function buildSubjectMissionCards(
       subject: 'python',
       title: '1. Python Backend Engineering',
       chapter: chapterMeta.chapter,
+      chapterNumber: pyCh.number,
+      chapterLabel: pyCh.label,
+      topic: plan.theme,
+      objective: plan.objective,
+      notebookWork: lesson.notesToWrite,
+      practiceQuestions: threeQuestions,
+      dailyRevision: prevRevLine,
+      showGithubCheck: true,
       timeBreakdown: chapterMeta.timeBreakdown,
       plannedMinutes: 90,
       taskSuffixes: ['python', 'exercise'],
@@ -135,7 +206,9 @@ export function buildSubjectMissionCards(
       steps: lesson.followAlongSteps,
       createOrPractise: `Create and run \`${lesson.followAlongFile}\`. ${lesson.notesToWrite}`,
       starterCode,
+      starterMeta: STARTER_EXAMPLE_META[plan.dayNumber],
       understandingQuestions: threeQuestions,
+      detailedQuestions: curatedQAs,
       expectedResult: lesson.expectedOutput,
       testYourself: lesson.independentChallenge,
     },
@@ -143,6 +216,16 @@ export function buildSubjectMissionCards(
       subject: 'dsa',
       title: '2. DSA in Python',
       chapter: dsaGuide.chapter,
+      chapterNumber: dsaCh.number,
+      chapterLabel: dsaCh.label,
+      topic: dsaPrimary?.title ?? 'Daily DSA Problem',
+      objective: dsaGuide.simpleExplanation.replace(/\*\*/g, ''),
+      notebookWork: `Write the pattern rule (${dsaPrimary?.pattern ?? 'Pattern'}), 1 tiny traced input/output example, and the complexity: ${dsaGuide.complexity}`,
+      practiceQuestions: dsaQuestionsList,
+      dailyRevision: prevDsaTitle
+        ? `Recall yesterday’s problem (${prevDsaTitle}): state its pattern and Big-O aloud in 1 sentence.`
+        : 'Trace one tiny 3-item example on paper before closing.',
+      showGithubCheck: false,
       timeBreakdown: dsaGuide.timeBreakdown,
       plannedMinutes: 60,
       taskSuffixes: ['dsa'],
@@ -157,12 +240,13 @@ export function buildSubjectMissionCards(
       practiceLinks: dsaPracticeLinks,
       whereLearn: plan.dsaQuestions.map((q) => ({ title: `${q.title} (${q.difficulty})`, url: q.url })),
       steps: lesson.dsaSteps,
-      createOrPractise: `Solve **${dsaPrimary?.title ?? 'today’s problem'}** (${dsaGuide.problemCount}) in Python and log mistakes in your DSA Tracker.`,
+      createOrPractise: `Solve ${plan.dsaQuestions.map((q) => `**${q.title}** (${q.difficulty})`).join(' → ')} (${dsaGuide.problemCount}) in Python and log mistakes in your DSA Tracker.`,
       workedExample: {
         text: dsaGuide.workedExample,
         complexity: dsaGuide.complexity,
         problemCount: dsaGuide.problemCount,
       },
+      extraTip: dsaExtraTip,
       expectedResult:
         'Your solution passes sample and edge-case tests (empty, 1 item, duplicates) and you can state its time & space complexity in one sentence.',
       testYourself: dsaGuide.independentChallenge,
@@ -171,6 +255,19 @@ export function buildSubjectMissionCards(
       subject: 'project',
       title: '3. Real-World Project',
       chapter: `Month ${plan.monthIndex} Project · ${monthInfo.projectTitle}`,
+      chapterNumber: projCh.number,
+      chapterLabel: projCh.label,
+      topic: projectGuide.featureName,
+      objective: plan.projectAssignment,
+      notebookWork: `Record the feature you built (${projectGuide.featureName}), the command to run it (\`${projectGuide.runCommand}\`), and 1 edge case you tested.`,
+      practiceQuestions: [
+        projectGuide.testInstruction,
+        'What breaks if a user passes an empty, negative, or unauthorized input?',
+      ],
+      dailyRevision: prevPlan
+        ? `Confirm yesterday’s slice of ${monthInfo.projectTitle} still works after today’s edit.`
+        : 'List the core MVP commands or features your project needs first.',
+      showGithubCheck: true,
       timeBreakdown: projectGuide.timeBreakdown,
       plannedMinutes: 60,
       taskSuffixes: ['project'],
@@ -205,6 +302,8 @@ export function buildSubjectMissionCards(
         file: lesson.projectSteps[0] ?? 'Your current project module',
         runCmd: projectGuide.runCommand,
         testHow: projectGuide.testInstruction,
+        dbChange: projectDb.dbChange,
+        verify: projectDb.verify,
       },
       expectedResult: projectGuide.expectedResult,
       testYourself:
@@ -214,6 +313,20 @@ export function buildSubjectMissionCards(
       subject: 'english',
       title: '4. English Communication',
       chapter: 'Daily Spoken, Workplace & Interview English',
+      chapterNumber: engCh.number,
+      chapterLabel: engCh.label,
+      topic: `5 words · Grammar · ${plan.isSunday ? 'Reflection' : plan.isSaturday ? 'Mock Interview' : 'Speaking'}`,
+      objective: 'Build clear spoken and written English using 5 new words, grammar practice, and a 2-minute explanation aloud.',
+      notebookWork: `Write today’s 5 vocabulary words with meanings, 1 own sentence for 2 of them, and the corrected sentence fix.`,
+      practiceQuestions: [
+        `Grammar: ${englishLesson.grammarExercise}`,
+        `Writing: ${englishLesson.writingExercise}`,
+        `Sentence fix: “${englishLesson.correctionWrong}”`,
+      ],
+      dailyRevision: prevPlan
+        ? 'Use 1 word from yesterday’s English drill naturally in your spoken summary today.'
+        : 'Read your 5 spoken sentences aloud once slowly for clear rhythm.',
+      showGithubCheck: false,
       timeBreakdown: englishLesson.timeBreakdown,
       plannedMinutes: 30,
       taskSuffixes: ['english'],
@@ -253,6 +366,7 @@ export function buildSubjectMissionCards(
         vocabItems: englishLesson.vocabItems,
         spokenSentences: englishLesson.spokenSentences,
         grammarExercise: englishLesson.grammarExercise,
+        grammarAnswer: englishLesson.grammarAnswer,
         writingExercise: englishLesson.writingExercise,
         speakingTopic: englishLesson.speakingTopic,
       },
@@ -266,35 +380,64 @@ export function buildSubjectMissionCards(
       subject: 'blender',
       title: '5. Blender 3D Animation',
       chapter: blenderGuide.chapter,
+      chapterNumber: blCh.number,
+      chapterLabel: blCh.label,
+      topic: blenderGuide.toolName,
+      objective: plan.blenderDrill.task,
+      notebookWork: `Jot down today’s tool (${blenderGuide.toolName}), 2 keyboard shortcuts you used, and save filename \`${lesson.blenderFileName}\`.`,
+      practiceQuestions: [blenderGuide.independentChallenge],
+      dailyRevision: prevPlan
+        ? 'Open yesterday’s `.blend` file briefly if building on the same scene and check naming/scale.'
+        : 'Practice orbit, pan, and zoom smoothly for 1 minute before saving.',
+      showGithubCheck: false,
       timeBreakdown: blenderGuide.timeBreakdown,
       plannedMinutes: 45,
       taskSuffixes: ['blender'],
-      shortSummary: `${blenderGuide.toolName} — save ${lesson.blenderFileName}.`,
+      shortSummary: `${richBlender.tool} — save ${lesson.blenderFileName}.`,
       accentBg: 'bg-[#faf3f0]',
       accentBorder: 'border-[#e4cbc0]',
       accentTitle: 'text-terracotta',
-      whatLearn: `**Tool/Feature:** ${blenderGuide.toolName}. ${plan.blenderDrill.task}`,
-      whyLearn: `${blenderGuide.simpleExplanation} Focused daily practice builds step-by-step toward your final animated short.`,
+      whatLearn: `**Tool & shortcut:** ${richBlender.tool}. ${richBlender.task}`,
+      whyLearn: `${blenderGuide.simpleExplanation} Tailored to run smoothly on Ryzen 5, 16GB RAM, AMD graphics.`,
       learnLinks: [blenderGuide.learnLink],
       practiceLinks: [
         {
-          title: plan.blenderDrill.resourceTitle,
+          title: richBlender.resourceTitle,
           section: blenderGuide.practiceNote,
-          url: plan.blenderDrill.resourceUrl,
+          url: richBlender.resourceUrl,
           timeLabel: '35 min',
           costNote: 'Free — Blender & official manual are 100% open source.',
         },
       ],
-      whereLearn: [{ title: plan.blenderDrill.resourceTitle, url: plan.blenderDrill.resourceUrl }],
-      steps: lesson.blenderSteps,
-      createOrPractise: `Create and save your object/scene as \`${lesson.blenderFileName}\`. Deliverable: ${blenderGuide.objectToCreate}`,
-      expectedResult: lesson.blenderExpectedResult,
-      testYourself: blenderGuide.independentChallenge,
+      whereLearn: [{ title: richBlender.resourceTitle, url: richBlender.resourceUrl }],
+      steps: [
+        `Open Blender and save a fresh file named \`${lesson.blenderFileName}\`.`,
+        `Use **${richBlender.tool}**: ${richBlender.task}`,
+        `Laptop setting: ${richBlender.settings}`,
+        `Visual self-check: ${richBlender.selfCheck}`,
+      ],
+      blenderDetail: {
+        tool: richBlender.tool,
+        settings: richBlender.settings,
+        selfCheck: richBlender.selfCheck,
+      },
+      createOrPractise: `Create and save your object/scene as \`${lesson.blenderFileName}\`. Deliverable: ${richBlender.deliverable}`,
+      expectedResult: richBlender.deliverable,
+      testYourself: richBlender.selfCheck,
     },
     {
       subject: 'revision',
       title: '6. Revision and GitHub',
       chapter: prevPlan ? `Revise Day ${prevPlan.dayNumber}: ${prevPlan.theme}` : 'Day 1 Setup & First Commit',
+      chapterNumber: revCh.number,
+      chapterLabel: revCh.label,
+      topic: prevPlan ? `Recall Day ${prevPlan.dayNumber} & push Day ${plan.dayNumber}` : 'First active recall & git init',
+      objective: `Recall earlier concepts aloud without notes and save today’s clean progress on GitHub (${plan.githubTask}).`,
+      notebookWork: `Note any question you hesitated on and write the 1 git command you used today (\`${getSimpleGitCommands(plan.dayNumber)}\`).`,
+      practiceQuestions: curatedQAs.map((item) => item.q),
+      detailedQuestions: curatedQAs,
+      dailyRevision: prevRevLine,
+      showGithubCheck: true,
       timeBreakdown: '10m recall questions · 8m code review · 7m Git commit & push',
       plannedMinutes: 25,
       taskSuffixes: ['revision', 'github'],

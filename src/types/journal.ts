@@ -137,6 +137,30 @@ export interface ChapterMastery {
   practical?: boolean;
   independent?: boolean;
   testPassed?: boolean;
+  /** Phase 1 optional extended completion checks (do not auto-award XP). */
+  notebook?: boolean;
+  practiceQuestions?: boolean;
+  revisionDone?: boolean;
+  githubSaved?: boolean;
+}
+
+export interface QuestionAttemptState {
+  needsRetry?: boolean;
+  mistake?: string;
+}
+
+export interface SpacedRevisionState {
+  done?: boolean;
+  needsRetry?: boolean;
+  note?: string;
+}
+
+export interface EnglishRubricState {
+  grammar?: number; // 1..5
+  fluency?: number; // 1..5
+  pronunciation?: number; // 1..5
+  confidence?: number; // 1..5
+  clarity?: number; // 1..5
 }
 
 export interface DayEntry {
@@ -148,6 +172,15 @@ export interface DayEntry {
   howSolved?: string;
   toImprove?: string;
   tomorrowPriorities?: string;
+  producedToday?: string;
+  questionsSolved?: string;
+  mistakesMade?: string;
+  /** Phase 2 optional practice-question retry & mistake tracking (e.g. "py:0"). */
+  questionAttempts?: Record<string, QuestionAttemptState>;
+  /** Phase 2 optional spaced revision checkboxes & retry notes (e.g. "d-3", "d-7", "d-14"). */
+  spacedRevisions?: Record<string, SpacedRevisionState>;
+  /** Phase 3 optional English self-feedback rubric (1..5 each, zero auto-XP). */
+  englishRubric?: EnglishRubricState;
   selfRating?: number; // 1..5
   sectionLogs?: Partial<Record<SubjectKey, SectionLog>>;
   taskStatuses?: Record<string, TaskStatusFlag>;

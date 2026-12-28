@@ -15,7 +15,19 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('/src/data/curriculum/')) {
-            return 'curriculum-data';
+            if (id.includes('questionsPart') || id.includes('practiceQuestions')) {
+              return 'curriculum-questions';
+            }
+            if (id.includes('blender')) {
+              return 'curriculum-blender';
+            }
+            if (id.includes('walkthroughsPart')) {
+              return 'curriculum-walkthroughs';
+            }
+            if (id.includes('english')) {
+              return 'curriculum-english';
+            }
+            return 'curriculum-core';
           }
           if (id.includes('node_modules')) {
             if (id.includes('@supabase')) return 'vendor-supabase';

@@ -1,4 +1,6 @@
 import { DayPlan, DSAPracticeItem } from '../../types/journal';
+import { getDailyPracticeQuestions } from './practiceQuestions';
+import { DAY_STARTER_EXAMPLES } from './starterExamples';
 
 export interface VerifiedLink {
   title: string;
@@ -26,6 +28,8 @@ export interface DSAWorkedGuide {
   problemCount: string;
   independentChallenge: string;
   timeBreakdown: string;
+  revisionNote?: string;
+  stretchChallenge?: string;
 }
 
 export interface ProjectRichGuide {
@@ -243,7 +247,7 @@ export function getChapterMeta(dayNumber: number, _monthIndex: number, theme: st
       chapter: isSecurity ? 'Authentication, JWT & API Security' : isDb ? 'FastAPI + SQLAlchemy & Migrations' : 'FastAPI & REST API Engineering',
       learn: {
         title: isSecurity ? 'FastAPI Security Tutorial' : isDb ? 'FastAPI SQL Databases Guide' : 'FastAPI Official Tutorial',
-        section: isSecurity ? 'OAuth2 Password + JWT Bearer flow' : isDb ? 'Sessions, ORM Models & Migrations' : `Topic matching "${theme}"`,
+        section: isSecurity ? 'OAuth2 Password + JWT Bearer flow' : isDb ? 'Sessions, ORM Models & Migrations' : lower.includes('pydantic') || lower.includes('body') ? 'Request Body & Validation section' : lower.includes('param') ? 'Path & Query Parameters section' : lower.includes('cors') ? 'CORS Middleware section' : `Guide section: ${theme}`,
         url: isSecurity ? 'https://fastapi.tiangolo.com/tutorial/security/' : isDb ? 'https://fastapi.tiangolo.com/tutorial/sql-databases/' : 'https://fastapi.tiangolo.com/tutorial/',
         timeLabel: '25 min',
         costNote: 'Free — official FastAPI docs.',
@@ -309,11 +313,11 @@ export function getChapterMeta(dayNumber: number, _monthIndex: number, theme: st
     return {
       chapter: 'Linux & AWS Cloud Fundamentals',
       learn: {
-        title: lower.includes('linux') ? 'Linux Journey (Free Guide)' : 'AWS Skill Builder (Free Courses)',
-        section: lower.includes('linux') ? 'Command Line, Permissions & Processes' : `Intro modules matching "${theme}"`,
-        url: lower.includes('linux') ? 'https://linuxjourney.com/' : 'https://skillbuilder.aws/',
+        title: lower.includes('linux') ? 'Linux Journey (Free Guide)' : lower.includes('s3') ? 'AWS S3 User Guide' : lower.includes('rds') ? 'AWS RDS User Guide' : lower.includes('ec2') ? 'AWS EC2 User Guide' : 'AWS IAM User Guide',
+        section: lower.includes('linux') ? 'Command Line, Permissions & Processes' : lower.includes('s3') ? 'Buckets, Block Public Access & Presigned URLs' : lower.includes('rds') ? 'Managed PostgreSQL, Backups & Security Groups' : lower.includes('ec2') ? 'Free-Tier Ubuntu Launch & Security Groups' : 'Users, Roles, Policies & Least Privilege',
+        url: lower.includes('linux') ? 'https://linuxjourney.com/' : lower.includes('s3') ? 'https://docs.aws.amazon.com/s3/' : lower.includes('rds') ? 'https://docs.aws.amazon.com/rds/' : lower.includes('ec2') ? 'https://docs.aws.amazon.com/ec2/' : 'https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html',
         timeLabel: '25 min',
-        costNote: lower.includes('linux') ? 'Free open guide.' : 'Free tier courses available (some exam/lab tiers are paid).',
+        costNote: lower.includes('linux') ? 'Free open guide.' : 'Free official AWS documentation.',
       },
       practice: {
         title: 'AWS Free Tier Docs / Local Linux Shell',
@@ -377,6 +381,8 @@ export function getChapterMeta(dayNumber: number, _monthIndex: number, theme: st
 /** Provides a genuine, concise, runnable example code snippet matched to the exact day/topic. */
 export function getStarterCodeExample(dayNumber: number, theme: string, fileName: string): string {
   const lower = theme.toLowerCase();
+  const specific = DAY_STARTER_EXAMPLES[dayNumber];
+  if (specific) return specific;
 
   if (dayNumber === 1) {
     return `# ${fileName} — Day 1: Variables and print()
@@ -576,29 +582,38 @@ if __name__ == "__main__":
     main()`;
 }
 
-/** Guarantees 3 clear plain-English understanding questions for every Python lesson. */
+/** Returns 3 unique, topic-specific understanding questions for every day (zero generic filler). */
 export function getThreeUnderstandingQuestions(plan: DayPlan): string[] {
-  const base = [...plan.revisionQuestions];
-  const extras = [
-    `In one simple sentence, what problem does "${plan.subtopics[0] ?? plan.theme}" solve?`,
-    'What is one mistake a beginner might make with today’s topic, and how do you avoid it?',
-    'Where would this concept actually show up inside your current monthly project?',
-  ];
-  for (const q of extras) {
-    if (base.length >= 3) break;
-    if (!base.includes(q)) base.push(q);
+  const curated = getDailyPracticeQuestions(plan.dayNumber);
+  if (curated.length >= 3) {
+    return curated.slice(0, 3).map((item) => item.q);
   }
-  return base.slice(0, 3);
+  return plan.revisionQuestions.slice(0, 3);
 }
 
-export function getDsaWorkedGuide(dayNumber: number, item: DSAPracticeItem): DSAWorkedGuide {
+export function getDsaWorkedGuide(dayNumber: number, item: DSAPracticeItem, totalToday = 1): DSAWorkedGuide {
   const p = item.pattern.toLowerCase();
+  const isRevision =
+    item.title.toLowerCase().includes('revision') || p.includes('revision');
   let workedExample =
     'Input: [2, 4, 6] → Trace each step on paper, write down what variable changes each loop, then confirm your output matches the problem statement.';
   let complexity = 'Typical target: O(n) time, O(1)–O(n) space (verify with your own code).';
   let simpleExplanation = `Today you practise **${item.pattern}**: break the problem into one small repeatable rule instead of guessing random loops.`;
 
-  if (p.includes('array')) {
+  if (p.includes('sorting')) {
+    if (dayNumber === 18) {
+      workedExample =
+        'Insertion Sort trace on [2, 4, 6, 8, 3]: save key = 3, shift 8→right, 6→right, 4→right, then insert 3 after 2 → [2, 3, 4, 6, 8].';
+      simpleExplanation =
+        'Insertion Sort builds a sorted left section one item at a time — just like arranging playing cards in your hand.';
+    } else {
+      workedExample =
+        'Bubble Sort on [3, 2, 1]: pass 1 swaps adjacent pairs → [2, 1, 3]; pass 2 → [1, 2, 3]. Selection Sort picks the smallest remaining item each pass and swaps it into place.';
+      simpleExplanation =
+        'Bubble Sort pushes the largest value right via adjacent swaps; Selection Sort selects the minimum value each pass. Both teach loop invariants before Python’s O(n log n) Timsort.';
+    }
+    complexity = 'Time: O(n²) worst case (Insertion Sort is O(n) when nearly sorted) · Space: O(1) in-place.';
+  } else if (p.includes('array')) {
     workedExample = 'Example: nums = [1, 2, 1]. Walk through once, read each item by index, and build the result [1, 2, 1, 1, 2, 1].';
     complexity = 'Time: O(n) (visit every item once) · Space: O(n) for the output array.';
     simpleExplanation = 'Arrays (Python lists) store items side by side in order. Accessing `nums[i]` by position is instant (`O(1)`).';
@@ -610,7 +625,7 @@ export function getDsaWorkedGuide(dayNumber: number, item: DSAPracticeItem): DSA
     workedExample = 'Example: nums = [1, 2, 3, 1]. Start seen = set(). Add 1, 2, 3. On the second 1, it is already in `seen` → return True!';
     complexity = 'Time: O(n) · Space: O(n) for the set.';
     simpleExplanation = 'A Hash Set gives near-instant (`O(1)`) "have I seen this before?" checks.';
-  } else if (p.includes('hash')) {
+  } else if (p.includes('hash') || p.includes('frequency')) {
     workedExample = 'Example: nums = [2, 7, 11], target = 9. Save {2: 0}. At 7, check if (9 - 7 = 2) is in dict → YES! Return [0, 1].';
     complexity = 'Time: O(n) · Space: O(n) for the dictionary.';
     simpleExplanation = 'A Hash Map (Python dict) trades a tiny bit of memory for instant key → value lookup.';
@@ -622,6 +637,14 @@ export function getDsaWorkedGuide(dayNumber: number, item: DSAPracticeItem): DSA
     workedExample = 'Example: k = 2, nums = [1, 3, 2, 6]. Window [1,3]=4 → slide right by dropping 1 and adding 2 → [3,2]=5 → [2,6]=8.';
     complexity = 'Time: O(n) · Space: O(1)–O(k).';
     simpleExplanation = 'Sliding window updates a running group by adding the new right item and removing the old left item.';
+  } else if (p.includes('monotonic')) {
+    workedExample = 'Example: [4, 1, 2] → keep decreasing values on a stack; when a bigger value arrives, pop smaller items and record their next greater match.';
+    complexity = 'Time: O(n) (each item pushed and popped at most once) · Space: O(n).';
+    simpleExplanation = 'A monotonic stack keeps elements in sorted order so you find the “next warmer/bigger element” in one pass.';
+  } else if (p.includes('queue')) {
+    workedExample = 'Example: enqueue 1, 2, 3 → dequeue returns 1 first (First In, First Out). In Python, use `collections.deque` with `popleft()` for O(1).';
+    complexity = 'Time: O(1) per enqueue/dequeue with `deque` · Space: O(n).';
+    simpleExplanation = 'A queue works like a ticket line: First In, First Out (FIFO) — the foundation behind BFS.';
   } else if (p.includes('stack')) {
     workedExample = 'Example: "()[]". Push `(` → see `)` matches top, pop! Push `[` → see `]` matches top, pop! Empty stack → Valid.';
     complexity = 'Time: O(n) · Space: O(n).';
@@ -630,11 +653,54 @@ export function getDsaWorkedGuide(dayNumber: number, item: DSAPracticeItem): DSA
     workedExample = 'Example: [1, 3, 5, 7, 9], target = 7. Check middle (5). Since 7 > 5, discard left half and search [7, 9].';
     complexity = 'Time: O(log n) · Space: O(1).';
     simpleExplanation = 'Binary search cuts a sorted list in half on every step so finding 1 item in a million takes ~20 checks.';
+  } else if (p.includes('recursion') && !p.includes('tree')) {
+    workedExample = 'Example: fib(4) = fib(3) + fib(2), stopping at base cases fib(0)=0 and fib(1)=1. Always write the stopping base case FIRST!';
+    complexity = 'Naive recursion: O(2^n) time, O(n) call stack · With memo/cache: O(n) time.';
+    simpleExplanation = 'Recursion solves a big problem by calling the same function on a smaller input until it hits a clear base case.';
+  } else if (p.includes('tree bfs')) {
+    workedExample = 'Example: root 1 with children [2, 3]. Queue starts [1] → pop 1, push 2 & 3 → pop level [2, 3]. Output: [[1], [2, 3]].';
+    complexity = 'Time: O(n) · Space: O(w) where w is widest tree level.';
+    simpleExplanation = 'Tree BFS visits nodes level by level using a FIFO queue (`collections.deque`).';
+  } else if (p.includes('tree') || p.includes('bst')) {
+    workedExample = '3 DFS orders on Node(2, left=1, right=3): Preorder (Root-L-R) [2,1,3] · Inorder (L-Root-R) [1,2,3] (sorted for BST!) · Postorder (L-R-Root) [1,3,2].';
+    complexity = 'Time: O(n) · Space: O(h) recursion stack (h = height).';
+    simpleExplanation = 'Tree DFS uses recursion (preorder, inorder, or postorder). In a BST, left < root < right so inorder yields sorted order.';
+  } else if (p.includes('bfs') || p.includes('dfs') || p.includes('graph') || p.includes('topo')) {
+    workedExample = 'Example: start at node A, mark `visited.add(A)`, then explore neighbors (Queue for BFS shortest path; recursion/Stack for DFS connected components).';
+    complexity = 'Time: O(V + E) · Space: O(V).';
+    simpleExplanation = 'Graph BFS explores layer-by-layer (shortest unweighted path); Graph DFS dives deep along one path first. Always track `visited`!';
+  } else if (p.includes('heap')) {
+    workedExample = 'Example: push [3, 1, 5] into Python `heapq` (min-heap). `heap[0]` is always 1 (smallest) in O(1), push/pop in O(log k).';
+    complexity = 'Time: O(n log k) · Space: O(k).';
+    simpleExplanation = 'A heap lets you fetch the smallest (or largest, using negated values) item quickly without re-sorting everything.';
+  } else if (p.includes('greedy')) {
+    workedExample = 'Example: Lemonade Change — always give back a $10 + $5 before three $5 bills because smaller bills are more flexible later.';
+    complexity = 'Time: O(n) or O(n log n) after sorting · Space: O(1).';
+    simpleExplanation = 'Greedy makes the best local choice right now at each step without backtracking.';
   } else if (p.includes('dp') || p.includes('dynamic')) {
-    workedExample = 'Define the smallest base case first (n = 0, n = 1), then write how answer(i) builds from earlier saved answers.';
-    complexity = 'Time: O(n) or O(n·m) · Space: optimize after working version.';
-    simpleExplanation = 'Dynamic Programming saves answers to small subproblems so you never compute the exact same work twice.';
+    workedExample = 'Climbing Stairs: ways(1)=1, ways(2)=2, ways(n)=ways(n-1)+ways(n-2). Save earlier answers in variables or a list so you compute each step once.';
+    complexity = 'Time: O(n) or O(n·m) · Space: O(n) (often optimizable to O(1)).';
+    simpleExplanation = 'Dynamic Programming saves answers to small subproblems (memoization or tabulation) so you never compute the exact same work twice.';
+  } else if (p.includes('backtracking')) {
+    workedExample = 'Choose → Explore → Undo: for subsets of [1, 2], try including 1, recurse, then pop 1 and try skipping 1.';
+    complexity = 'Time: exponential (O(2^n) or O(n!)) · Space: O(n) recursion depth.';
+    simpleExplanation = 'Backtracking tries every possible choice recursively and undoes the choice after returning.';
+  } else if (p.includes('interval')) {
+    workedExample = 'Sort intervals by start time: [1,3] and [2,6] overlap because 2 ≤ 3 → merge to [1,6].';
+    complexity = 'Time: O(n log n) for sorting · Space: O(n).';
+    simpleExplanation = 'Almost every interval problem starts by sorting by start (or end) time, then checking adjacent overlaps.';
   }
+
+  const stretchByDay: Record<number, string> = {
+    90: 'Optional Stretch Challenge (Hard): Once comfortable with Sliding Window, attempt LeetCode 239 — Sliding Window Maximum (Monotonic Deque, https://leetcode.com/problems/sliding-window-maximum/).',
+    91: 'Optional Stretch Challenge (Hard): After solving Two Sum II cleanly, attempt LeetCode 42 — Trapping Rain Water (Two Pointers, https://leetcode.com/problems/trapping-rain-water/).',
+    101: 'Optional Stretch Challenge (Hard): After Shortest Path in Binary Matrix, explore LeetCode 127 — Word Ladder (BFS Shortest Path, https://leetcode.com/problems/word-ladder/).',
+    113: 'Optional Stretch Challenge (Hard): After Kth Largest Element in an Array, explore LeetCode 295 — Find Median from Data Stream (Two Heaps, https://leetcode.com/problems/find-median-from-data-stream/).',
+  };
+
+  const revisionNote = isRevision
+    ? `**Revision — Solve Cold:** Close previous solutions and notes. Revise the **${item.pattern.replace(/^revision\s*·\s*/i, '')}** pattern from scratch. Expected improvement: solve cleanly without hints, hit target complexity (${complexity}), catch edge cases (empty, 1-item, duplicates), and aim to finish faster than your first attempt.`
+    : undefined;
 
   return {
     chapter: `DSA Pattern: ${item.pattern}`,
@@ -643,21 +709,35 @@ export function getDsaWorkedGuide(dayNumber: number, item: DSAPracticeItem): DSA
     complexity,
     learnLink: {
       title: 'NeetCode Roadmap (Free Pattern Order)',
-      section: `Find "${item.pattern}" group before coding`,
+      section: `Find "${item.pattern.replace(/^revision\s*·\s*/i, '')}" group before coding`,
       url: 'https://neetcode.io/roadmap',
       timeLabel: '10 min',
       costNote: 'Free roadmap & concept guide.',
     },
     practiceLink: {
       title: `${item.title} (${item.difficulty})`,
-      section: dayNumber <= 7 ? 'Free problem — attempt 20 min before hints' : 'Solve in Python & log in DSA Tracker',
+      section: isRevision
+        ? 'Revision — Solve Cold without opening old code or hints'
+        : dayNumber <= 7
+          ? 'Free problem — attempt 20 min before hints'
+          : 'Solve in Python & log in DSA Tracker',
       url: item.url,
-      timeLabel: '35 min',
-      costNote: 'Free problemset (LeetCode has optional paid Premium).',
+      timeLabel: totalToday > 1 ? '25–35 min' : '35 min',
+      costNote: 'Free problemset (optional paid tiers exist on external platforms).',
     },
-    problemCount: '1 focused problem today (quality & understanding > rushing 5).',
-    independentChallenge: 'Close your browser solution, re-write the function from memory on a blank file, and test empty + 1-item inputs.',
-    timeBreakdown: '10m learn pattern · 35m solve problem · 10m independent re-write · 5m complexity note',
+    problemCount:
+      totalToday > 1
+        ? `1 warm-up + 1 main problem today (${totalToday} items — pace calmly within 60 min).`
+        : '1 focused problem today (quality & understanding > rushing 5).',
+    independentChallenge: isRevision
+      ? 'After solving cold, explain out loud why your optimal approach beats brute force and note one improvement over your first attempt.'
+      : 'Close your browser solution, re-write the function from memory on a blank file, and test empty + 1-item inputs.',
+    timeBreakdown:
+      totalToday > 1
+        ? '10m review pattern · 15m warm-up · 25m main problem · 10m complexity & edge check'
+        : '10m learn pattern · 35m solve problem · 10m independent re-write · 5m complexity note',
+    revisionNote,
+    stretchChallenge: stretchByDay[dayNumber],
   };
 }
 

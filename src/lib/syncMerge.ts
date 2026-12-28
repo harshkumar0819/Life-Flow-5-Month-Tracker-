@@ -6,12 +6,15 @@ import {
   DailyTask,
   DayEntry,
   DSAProblem,
+  EnglishRubricState,
   JobApplication,
   JournalState,
   ProjectBug,
   ProjectChecklistItem,
   ProjectState,
+  QuestionAttemptState,
   SectionLog,
+  SpacedRevisionState,
   SubjectKey,
   TaskConfirmation,
   TaskStatusFlag,
@@ -119,12 +122,17 @@ function mergeChapterMastery(
   ]);
   const out: Partial<Record<SubjectKey, ChapterMastery>> = {};
   for (const k of keys) {
-    out[k] = {
+    const merged: ChapterMastery = {
       theory: Boolean(a?.[k]?.theory || b?.[k]?.theory),
       practical: Boolean(a?.[k]?.practical || b?.[k]?.practical),
       independent: Boolean(a?.[k]?.independent || b?.[k]?.independent),
       testPassed: Boolean(a?.[k]?.testPassed || b?.[k]?.testPassed),
     };
+    if (a?.[k]?.notebook || b?.[k]?.notebook) merged.notebook = true;
+    if (a?.[k]?.practiceQuestions || b?.[k]?.practiceQuestions) merged.practiceQuestions = true;
+    if (a?.[k]?.revisionDone || b?.[k]?.revisionDone) merged.revisionDone = true;
+    if (a?.[k]?.githubSaved || b?.[k]?.githubSaved) merged.githubSaved = true;
+    out[k] = merged;
   }
   return out;
 }
@@ -170,6 +178,57 @@ function mergeDayEntry(
 
   const customTasks = mergeById<DailyTask>(newer.customTasks, older.customTasks);
 
+  let questionAttempts: Record<string, QuestionAttemptState> | undefined;
+  if (older.questionAttempts || newer.questionAttempts) {
+    questionAttempts = {};
+    for (const qk of new Set([
+      ...Object.keys(older.questionAttempts ?? {}),
+      ...Object.keys(newer.questionAttempts ?? {}),
+    ])) {
+      const o = older.questionAttempts?.[qk];
+      const n = newer.questionAttempts?.[qk];
+      const merged: QuestionAttemptState = {};
+      const retry = n?.needsRetry !== undefined ? n.needsRetry : o?.needsRetry;
+      if (retry) merged.needsRetry = true;
+      const mistake = pickText(n?.mistake, o?.mistake);
+      if (mistake !== undefined && mistake.length > 0) merged.mistake = mistake;
+      if (Object.keys(merged).length > 0) questionAttempts[qk] = merged;
+    }
+    if (Object.keys(questionAttempts).length === 0) questionAttempts = undefined;
+  }
+
+  let spacedRevisions: Record<string, SpacedRevisionState> | undefined;
+  if (older.spacedRevisions || newer.spacedRevisions) {
+    spacedRevisions = {};
+    for (const sk of new Set([
+      ...Object.keys(older.spacedRevisions ?? {}),
+      ...Object.keys(newer.spacedRevisions ?? {}),
+    ])) {
+      const o = older.spacedRevisions?.[sk];
+      const n = newer.spacedRevisions?.[sk];
+      const merged: SpacedRevisionState = {};
+      if (o?.done || n?.done) merged.done = true;
+      const retry = n?.needsRetry !== undefined ? n.needsRetry : o?.needsRetry;
+      if (retry) merged.needsRetry = true;
+      const note = pickText(n?.note, o?.note);
+      if (note !== undefined && note.length > 0) merged.note = note;
+      if (Object.keys(merged).length > 0) spacedRevisions[sk] = merged;
+    }
+    if (Object.keys(spacedRevisions).length === 0) spacedRevisions = undefined;
+  }
+
+  let englishRubric: EnglishRubricState | undefined;
+  if (older.englishRubric || newer.englishRubric) {
+    const outRubric: EnglishRubricState = {};
+    for (const k of ['grammar', 'fluency', 'pronunciation', 'confidence', 'clarity'] as const) {
+      const nv = newer.englishRubric?.[k];
+      const ov = older.englishRubric?.[k];
+      const val = typeof nv === 'number' && nv > 0 ? nv : ov;
+      if (typeof val === 'number' && val > 0) outRubric[k] = val;
+    }
+    if (Object.keys(outRubric).length > 0) englishRubric = outRubric;
+  }
+
   return {
     notes: pickText(newer.notes, older.notes) ?? '',
     doubts: pickText(newer.doubts, older.doubts),
@@ -179,6 +238,9 @@ function mergeDayEntry(
     howSolved: pickText(newer.howSolved, older.howSolved),
     toImprove: pickText(newer.toImprove, older.toImprove),
     tomorrowPriorities: pickText(newer.tomorrowPriorities, older.tomorrowPriorities),
+    producedToday: pickText(newer.producedToday, older.producedToday),
+    questionsSolved: pickText(newer.questionsSolved, older.questionsSolved),
+    mistakesMade: pickText(newer.mistakesMade, older.mistakesMade),
     selfRating: newer.selfRating ?? older.selfRating,
     energy: newer.energy ?? older.energy,
     recordedMinutes: Math.max(older.recordedMinutes || 0, newer.recordedMinutes || 0),
@@ -190,6 +252,9 @@ function mergeDayEntry(
     teacherCheckIns: Object.keys(teacherCheckIns).length > 0 ? teacherCheckIns : undefined,
     outputConfirmed: Object.keys(outputConfirmed).length > 0 ? outputConfirmed : undefined,
     chapterMastery: mergeChapterMastery(newer.chapterMastery, older.chapterMastery),
+    questionAttempts,
+    spacedRevisions,
+    englishRubric,
     mentorReportConfirmed:
       older.mentorReportConfirmed || newer.mentorReportConfirmed ? true : undefined,
     updatedAt: maxIso(localEntry.updatedAt, remoteEntry.updatedAt),
