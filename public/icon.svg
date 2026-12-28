@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="The Level Up Journal 2027">
+  <rect width="512" height="512" rx="108" fill="#5F7A61"/>
+  <rect x="96" y="76" width="320" height="360" rx="28" fill="#FAF6EE"/>
+  <rect x="96" y="76" width="44" height="360" rx="14" fill="#4A644C"/>
+  <line x1="176" y1="168" x2="368" y2="168" stroke="#D8CBB3" stroke-width="10" stroke-linecap="round"/>
+  <line x1="176" y1="224" x2="368" y2="224" stroke="#D8CBB3" stroke-width="10" stroke-linecap="round"/>
+  <line x1="176" y1="280" x2="330" y2="280" stroke="#D8CBB3" stroke-width="10" stroke-linecap="round"/>
+  <path d="M180 344l18 18 36-38" fill="none" stroke="#5F7A61" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="254" y1="344" x2="352" y2="344" stroke="#C2B296" stroke-width="10" stroke-linecap="round"/>
+  <path d="M332 76v82l24-18 24 18V76z" fill="#B58463"/>
+</svg>

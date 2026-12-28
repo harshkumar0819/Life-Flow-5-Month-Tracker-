@@ -1,0 +1,268 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #faf6ee;
+  --color-paper-deep: #ede4d3;
+  --color-sheet: #fdfaf2;
+  --color-ink: #2a241d;
+  --color-ink-soft: #564c40;
+  --color-ink-muted: #847665;
+  --color-beige: #ded3bf;
+  --color-beige-strong: #c9b89c;
+  --color-sage: #586f58;
+  --color-sage-dark: #425543;
+  --color-sage-soft: #e6ece3;
+  --color-olive: #6c7356;
+  --color-olive-soft: #edeede;
+  --color-terracotta: #8e5f47;
+  --color-terracotta-soft: #f2e7df;
+  --color-pastel-blue: #e1ebf1;
+  --color-pastel-blue-ink: #415e72;
+
+  --font-hand: "Caveat", "Patrick Hand", Georgia, cursive;
+  --font-note: "Patrick Hand", "Inter", sans-serif;
+  --font-serif: "Newsreader", "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-display: "Cormorant Garamond", "Newsreader", Georgia, serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: light;
+  background-color: #e6dccb;
+  color: #2a241d;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html {
+  min-height: 100%;
+  width: 100%;
+  overflow-x: clip;
+  overflow-y: scroll;
+  overscroll-behavior-x: none;
+  scrollbar-gutter: stable;
+  background-color: #e7ddd0;
+}
+
+body {
+  min-height: 100%;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+  touch-action: pan-y pinch-zoom;
+  background-color: #e7ddd0;
+  background-image:
+    radial-gradient(rgba(104, 86, 60, 0.06) 0.75px, transparent 0),
+    linear-gradient(180deg, #ece3d4 0%, #e1d5c2 100%);
+  background-size: 20px 20px, 100% 100%;
+}
+
+/* Keep media and long links safely inside their containers on every screen width */
+img,
+video,
+canvas,
+svg {
+  max-width: 100%;
+}
+
+main a,
+main p,
+main li,
+main code,
+main pre {
+  overflow-wrap: anywhere;
+}
+
+/* Tactile cloth hardcover notebook cover */
+.diary-cover {
+  position: relative;
+  background-color: #4a604b;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.025) 0px,
+      rgba(0, 0, 0, 0.025) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    linear-gradient(145deg, #566e57 0%, #445945 60%, #3d503e 100%);
+  border: 1px solid #394b3a;
+  box-shadow:
+    inset 14px 0 22px -12px rgba(20, 28, 20, 0.55),
+    inset 1px 0 0 rgba(255, 248, 232, 0.08),
+    2px 2px 0 0 #ece3d2,
+    5px 5px 0 -1px #f4ede0,
+    5px 5px 0 0 #c9baa1,
+    8px 8px 0 -1px #eae0ce,
+    8px 8px 0 0 #bda98d,
+    0 28px 54px -24px rgba(34, 28, 20, 0.45);
+}
+
+/* Spine groove along the left edge of the cloth cover */
+.diary-cover::before {
+  content: "";
+  position: absolute;
+  left: 34px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(
+    90deg,
+    rgba(22, 30, 22, 0.42),
+    rgba(255, 246, 226, 0.08)
+  );
+  pointer-events: none;
+}
+
+/* Tactile stacked notebook resting cleanly without overflowing narrow screens */
+.notebook-book {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  background-color: #fdfaf2;
+  border: 1px solid #d7cab4;
+  box-shadow:
+    0 2px 0 #ede5d6,
+    0 18px 36px -22px rgba(48, 36, 22, 0.28);
+}
+
+/* For secondary views (Roadmap, Projects, etc.) */
+.journal-sheet {
+  background-color: #fdfaf2;
+  border: 1px solid #d9ccb6;
+  box-shadow:
+    0 1px 2px rgba(56, 44, 28, 0.05),
+    0 16px 36px -22px rgba(48, 36, 22, 0.2);
+}
+
+/* Classic subtle ruled lines across the entire notebook page */
+.notebook-ruled-surface {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent,
+    transparent 27px,
+    rgba(205, 190, 165, 0.38) 27px,
+    rgba(205, 190, 165, 0.38) 28px
+  );
+  background-position: 0 8px;
+}
+
+/* Left vertical notebook margin line on tablet/desktop */
+@media (min-width: 768px) {
+  .notebook-margin-line {
+    position: relative;
+  }
+  .notebook-margin-line::before {
+    content: "";
+    position: absolute;
+    left: 44px;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background-color: rgba(176, 128, 110, 0.32);
+    pointer-events: none;
+  }
+  /* Subtle sewn spine crease shadow along very left edge */
+  .notebook-margin-line::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 16px;
+    background: linear-gradient(
+      90deg,
+      rgba(120, 98, 70, 0.1) 0%,
+      rgba(120, 98, 70, 0.03) 45%,
+      transparent 100%
+    );
+    pointer-events: none;
+  }
+}
+
+/* Ruled notebook lines inside editable writing areas */
+.ruled-paper {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent,
+    transparent 27px,
+    rgba(196, 179, 150, 0.58) 27px,
+    rgba(196, 179, 150, 0.58) 28px
+  );
+  background-attachment: local;
+  line-height: 28px;
+  padding-top: 1px;
+}
+
+/* Subtle bottom-rule diary input line */
+.diary-line-input {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgba(196, 179, 150, 0.65);
+  border-radius: 0;
+  transition: border-color 150ms ease;
+}
+.diary-line-input:focus {
+  outline: none;
+  border-bottom-color: #586f58;
+}
+
+/* Subtle vertical fade-only transition (zero horizontal movement) */
+@keyframes pageFade {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.animate-page-fade {
+  animation: pageFade 180ms ease-out;
+}
+
+/* Subtle check pop */
+@keyframes checkPop {
+  0% {
+    transform: scale(0.84);
+  }
+  65% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.animate-check-pop {
+  animation: checkPop 170ms ease-out;
+}
+
+/* Notebook scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cfbfa4;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #b8a484;
+}
+
+.safe-bottom {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
