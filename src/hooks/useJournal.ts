@@ -678,6 +678,21 @@ export function useJournal() {
     [updateState]
   );
 
+  const updateFutureSelf = useCallback(
+    (patch: Partial<NonNullable<JournalState['futureSelf']>>) => {
+      const now = new Date().toISOString();
+      updateState((prev) => ({
+        ...prev,
+        futureSelf: {
+          ...(prev.futureSelf ?? {}),
+          ...patch,
+          updatedAt: now,
+        },
+      }));
+    },
+    [updateState]
+  );
+
   // Preferences & Import
   // Note: changing only lastOpenedDate stays local and does NOT bump updatedAt,
   // preventing simple page navigation from overwriting newer cloud progress on another device.
@@ -765,6 +780,7 @@ export function useJournal() {
     updateJobApplication,
     deleteJobApplication,
     toggleCareerCheck,
+    updateFutureSelf,
     updatePreferences,
     importStateJson,
     resetAllData,

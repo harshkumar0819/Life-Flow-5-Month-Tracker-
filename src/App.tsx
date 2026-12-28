@@ -40,17 +40,26 @@ const CareerReadinessView = lazy(() =>
 const DatePickerModal = lazy(() =>
   import('./components/DatePickerModal').then((m) => ({ default: m.DatePickerModal }))
 );
+const DisciplineView = lazy(() =>
+  import('./components/DisciplineView').then((m) => ({ default: m.DisciplineView }))
+);
 const DSATrackerView = lazy(() =>
   import('./components/DSATrackerView').then((m) => ({ default: m.DSATrackerView }))
 );
 const EnglishView = lazy(() =>
   import('./components/EnglishView').then((m) => ({ default: m.EnglishView }))
 );
+const FutureSelfView = lazy(() =>
+  import('./components/FutureSelfView').then((m) => ({ default: m.FutureSelfView }))
+);
 const PracticeTestsView = lazy(() =>
   import('./components/PracticeTestsView').then((m) => ({ default: m.PracticeTestsView }))
 );
 const ProjectsView = lazy(() =>
   import('./components/ProjectsView').then((m) => ({ default: m.ProjectsView }))
+);
+const ReflectionView = lazy(() =>
+  import('./components/ReflectionView').then((m) => ({ default: m.ReflectionView }))
 );
 const RoadmapView = lazy(() =>
   import('./components/RoadmapView').then((m) => ({ default: m.RoadmapView }))
@@ -74,8 +83,20 @@ interface MenuEntry {
   icon: typeof BookOpen;
 }
 
+const PRIMARY_NAV: { id: NavTab; label: string }[] = [
+  { id: 'journal', label: 'My Diary' },
+  { id: 'analytics', label: 'My Growth' },
+  { id: 'future', label: 'My Future Self' },
+  { id: 'discipline', label: 'My Discipline' },
+  { id: 'reflection', label: 'My Reflection' },
+];
+
 const MENU_ENTRIES: MenuEntry[] = [
-  { id: 'journal', label: 'Daily Diary', hint: 'Today’s complete study page', icon: BookOpen },
+  { id: 'journal', label: 'My Diary', hint: 'Today’s complete study page', icon: BookOpen },
+  { id: 'analytics', label: 'My Growth', hint: 'Daily, weekly & monthly charts', icon: BarChart3 },
+  { id: 'future', label: 'My Future Self', hint: 'Personal goals & vision journal', icon: Sparkles },
+  { id: 'discipline', label: 'My Discipline', hint: 'Streaks, consistency & milestones', icon: ClipboardCheck },
+  { id: 'reflection', label: 'My Reflection', hint: 'Saved notes & evening reflections', icon: BookOpen },
   { id: 'career', label: 'Career Readiness', hint: 'DSA 13 topics, CS core & job tracker', icon: Briefcase },
   { id: 'practice', label: 'Practice & Tests', hint: 'Quizzes, weekly tests & platforms', icon: ClipboardCheck },
   { id: 'roadmap', label: 'Roadmap', hint: '5 months & 19 weekly goals', icon: Map },
@@ -83,7 +104,6 @@ const MENU_ENTRIES: MenuEntry[] = [
   { id: 'dsa', label: 'DSA Tracker', hint: 'Solved problems & mistakes log', icon: Code2 },
   { id: 'english', label: 'English', hint: 'Word bank, phrases & mocks', icon: MessageCircle },
   { id: 'blender', label: 'Blender 3D', hint: 'Milestones to animated short', icon: Box },
-  { id: 'analytics', label: 'My Growth', hint: 'Graphical charts, streaks & reports', icon: BarChart3 },
   { id: 'coach', label: 'AI Study Coach', hint: 'Copyable ChatGPT prompts', icon: Sparkles },
   { id: 'sync', label: 'Sync & Backup', hint: 'Supabase cloud & JSON export', icon: Settings2 },
 ];
@@ -175,7 +195,7 @@ export function App() {
                   onClick={() => setPreviewWidth(p.w)}
                   className={`min-h-[34px] rounded-full border px-2.5 py-1 font-mono text-[11px] transition ${
                     previewWidth === p.w
-                      ? 'border-sage bg-sage text-white'
+                      ? 'border-sage bg-sage-dark text-white'
                       : 'border-beige bg-paper text-ink-soft hover:border-sage'
                   }`}
                 >
@@ -261,7 +281,7 @@ export function App() {
               className="h-7 w-7 shrink-0 rounded-md shadow-xs"
             />
             <span className="truncate font-serif text-[16px] tracking-tight text-ink sm:text-[17px]">
-              The Level Up Journal
+              The Discipline Diary
               <span className="ml-1.5 hidden font-mono text-[10px] tracking-[0.16em] text-ink-muted sm:inline">
                 {owner ? `${owner} · 2027` : '2027'}
               </span>
@@ -269,19 +289,6 @@ export function App() {
           </button>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <button
-              type="button"
-              onClick={() => handleNavigate('analytics')}
-              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition sm:px-3 ${
-                activeTab === 'analytics'
-                  ? 'border-sage bg-sage text-white'
-                  : 'border-sage/35 bg-sage-soft text-sage-dark hover:bg-sage hover:text-white'
-              }`}
-              aria-label="Open My Growth & Analytics"
-            >
-              <BarChart3 className="h-3.5 w-3.5 shrink-0" />
-              <span>My Growth</span>
-            </button>
             <SyncStatusBadge
               status={journal.syncStatus}
               onClick={() => handleNavigate('sync')}
@@ -300,6 +307,30 @@ export function App() {
             </button>
           </div>
         </div>
+
+        {/* Calm 5-section diary navigation (wraps neatly on narrow screens — zero horizontal scroll) */}
+        <nav
+          aria-label="Primary diary navigation"
+          className="mx-auto flex w-full max-w-[1000px] lg:max-w-[1080px] xl:max-w-[1140px] flex-wrap items-center gap-1 border-t border-beige/60 px-3 py-1.5 sm:px-6"
+        >
+          {PRIMARY_NAV.map((item) => {
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNavigate(item.id)}
+                className={`min-h-[38px] rounded-full px-2.5 py-1.5 text-xs font-medium transition sm:min-h-[32px] sm:px-3 sm:py-1 ${
+                  active
+                    ? 'bg-sage-dark text-white'
+                    : 'text-ink-soft hover:bg-sage-soft/70 hover:text-sage-dark'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
       </header>
 
       {/* Main Continuous Journal Column */}
@@ -353,6 +384,35 @@ export function App() {
         )}
 
         <Suspense fallback={<ViewLoadingFallback />}>
+        {activeTab === 'future' && (
+          <FutureSelfView
+            futureSelf={journal.state.futureSelf}
+            preferences={journal.state.preferences}
+            onUpdateFutureSelf={journal.updateFutureSelf}
+            onUpdatePreferences={journal.updatePreferences}
+          />
+        )}
+
+        {activeTab === 'discipline' && (
+          <DisciplineView
+            activeDate={activeDate}
+            state={journal.state}
+            onSelectDate={handleSelectDate}
+          />
+        )}
+
+        {activeTab === 'reflection' && (
+          <ReflectionView
+            activeDate={activeDate}
+            state={journal.state}
+            onSelectDate={(d) => {
+              setActiveDate(d);
+              journal.updatePreferences({ lastOpenedDate: d });
+            }}
+            onUpdateDayEntry={journal.updateDayEntry}
+          />
+        )}
+
         {activeTab === 'career' && (
           <CareerReadinessView
             activeDate={activeDate}
@@ -564,7 +624,7 @@ export function App() {
       {/* Quiet Book Colophon Footer (shown on secondary pages; diary page has its own book footer) */}
       {activeTab !== 'journal' && (
         <footer className="py-6 text-center text-[11px] text-ink-muted">
-          <span className="font-serif italic">The Level Up Journal — 2027</span>
+          <span className="font-serif italic">The Discipline Diary – 2027</span>
           <span className="mx-2">·</span>
           <span className="font-mono">4 Jan – 15 May 2027</span>
         </footer>

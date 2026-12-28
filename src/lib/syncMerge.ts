@@ -7,6 +7,7 @@ import {
   DayEntry,
   DSAProblem,
   EnglishRubricState,
+  FutureSelfJournal,
   JobApplication,
   JournalState,
   ProjectBug,
@@ -229,6 +230,17 @@ function mergeDayEntry(
     if (Object.keys(outRubric).length > 0) englishRubric = outRubric;
   }
 
+  let deferredTasks: string[] | undefined;
+  if (older.deferredTasks?.length || newer.deferredTasks?.length) {
+    const mergedSet = new Set<string>([
+      ...(older.deferredTasks ?? []),
+      ...(newer.deferredTasks ?? []),
+    ]);
+    // Do not keep tasks already completed in mergedCompletedTasks
+    const remaining = Array.from(mergedSet).filter((id) => !mergedCompletedTasks[id]);
+    if (remaining.length > 0) deferredTasks = remaining;
+  }
+
   return {
     notes: pickText(newer.notes, older.notes) ?? '',
     doubts: pickText(newer.doubts, older.doubts),
@@ -255,6 +267,7 @@ function mergeDayEntry(
     questionAttempts,
     spacedRevisions,
     englishRubric,
+    deferredTasks,
     mentorReportConfirmed:
       older.mentorReportConfirmed || newer.mentorReportConfirmed ? true : undefined,
     updatedAt: maxIso(localEntry.updatedAt, remoteEntry.updatedAt),
@@ -470,6 +483,29 @@ export function mergeJournalStates(
     }
   }
 
+  // 6b. Optional handwritten goal journal ("My Future Self")
+  let futureSelf: FutureSelfJournal | undefined;
+  if (local.futureSelf || remote.futureSelf) {
+    const lf = local.futureSelf ?? {};
+    const rf = remote.futureSelf ?? {};
+    const lNewer = parseTime(lf.updatedAt) >= parseTime(rf.updatedAt);
+    const nf = lNewer ? lf : rf;
+    const of = lNewer ? rf : lf;
+    const mergedFuture: FutureSelfJournal = {};
+    for (const k of [
+      'whyStudying',
+      'oneYearVision',
+      'careerAmbition',
+      'habitsToBuild',
+      'progressLetter',
+    ] as const) {
+      const val = pickText(nf[k], of[k]);
+      if (val && val.length > 0) mergedFuture[k] = val;
+    }
+    if (nf.updatedAt || of.updatedAt) mergedFuture.updatedAt = maxIso(lf.updatedAt, rf.updatedAt);
+    if (Object.keys(mergedFuture).length > 0) futureSelf = mergedFuture;
+  }
+
   // 7. Preferences (keep local lastOpenedDate so page navigation never jumps unexpectedly)
   const preferences: JournalState['preferences'] = {
     ownerName: pickText(newer.preferences?.ownerName, older.preferences?.ownerName) ?? '',
@@ -500,6 +536,7 @@ export function mergeJournalStates(
     assessments,
     jobApplications,
     careerChecklist,
+    futureSelf,
     preferences,
   };
 

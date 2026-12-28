@@ -54,7 +54,7 @@ export function DiaryCover({
     <div className="mx-auto flex w-full max-w-[680px] flex-col items-center py-3 sm:py-6 animate-page-fade">
       {/* Personal Handwritten Notebook Cover */}
       <section
-        aria-label="The Level Up Journal 2027 cover"
+        aria-label="The Discipline Diary 2027 cover"
         className="notebook-book relative w-full min-w-0 overflow-hidden rounded-2xl border border-[#dfd3be] bg-[#fffdf7] px-4 py-7 sm:px-10 sm:py-10"
         style={{
           backgroundImage:
@@ -65,12 +65,12 @@ export function DiaryCover({
         {/* Soft pastel tape / ribbon tab */}
         <div
           aria-hidden="true"
-          className="absolute right-7 top-0 h-12 w-7 rounded-b bg-[#b9c9b7]/85 shadow-sm sm:right-12"
+          className="absolute right-7 top-0 h-12 w-7 rounded-b bg-[#a3b18a]/85 shadow-sm sm:right-12"
           style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%)' }}
         />
 
         {/* Delicate Inner Frame */}
-        <div className="relative min-w-0 rounded-xl border border-[#d6c8b2]/80 bg-[#fffdf8]/88 px-4 py-6 sm:px-8 sm:py-9">
+        <div className="relative min-w-0 rounded-xl border border-[#d8c3a5]/85 bg-[#fffcf5]/92 px-4 py-6 sm:px-8 sm:py-9">
           {/* Hand-drawn Corner Stars & Botanical Sprig (SVG) */}
           <svg
             aria-hidden="true"
@@ -108,11 +108,11 @@ export function DiaryCover({
             </span>
 
             <h1 className="mt-4 break-words font-hand text-4xl font-bold leading-[1.04] text-[#2d3d2f] sm:text-6xl">
-              The Level Up Journal
+              The Discipline Diary
             </h1>
 
             <p className="mt-1.5 font-hand text-2xl font-semibold text-sage-dark sm:text-3xl">
-              My Learning Journey — 2027
+              2027 · A Quiet Daily Study Notebook
             </p>
 
             {/* Hand-drawn underline divider */}
@@ -130,7 +130,7 @@ export function DiaryCover({
           </div>
 
           {/* Editable Personal Information Area */}
-          <div className="mt-6 rounded-xl border border-beige bg-[#faf6ee]/85 p-4 sm:p-5 space-y-3">
+          <div className="mt-6 rounded-xl border border-beige bg-[#f5f0e6]/88 p-4 sm:p-5 space-y-3">
             <p className="font-hand text-2xl font-semibold text-[#5f4d3b]">
               This journal belongs to me
             </p>
@@ -188,7 +188,7 @@ export function DiaryCover({
           </div>
 
           {/* Five-Month Hand-Drawn Journey Path */}
-          <div className="mt-6 rounded-xl border border-sage/25 bg-[#f4f8f3]/80 p-4">
+          <div className="mt-6 rounded-xl border border-sage/25 bg-[#eef2e8]/85 p-4">
             <div className="flex items-center justify-between text-xs">
               <span className="font-hand text-xl font-semibold text-sage-dark">
                 My Five-Month Journey
@@ -207,7 +207,7 @@ export function DiaryCover({
               <path
                 d="M52 74 C96 74, 102 36, 146 36 C190 36, 196 74, 240 74 C284 74, 290 36, 334 36 C378 36, 384 70, 428 70"
                 fill="none"
-                stroke="#b7c6b4"
+                stroke="#a3b18a"
                 strokeWidth="3"
                 strokeDasharray="6 6"
                 strokeLinecap="round"
@@ -223,8 +223,8 @@ export function DiaryCover({
                       cx={node.x}
                       cy={node.y}
                       r="17"
-                      fill={done ? '#5e735c' : mp.percent > 0 ? '#dce7da' : '#fffdf8'}
-                      stroke="#5e735c"
+                      fill={done ? '#71865F' : mp.percent > 0 ? '#A3B18A' : '#FFFCF5'}
+                      stroke="#71865F"
                       strokeWidth="2"
                     />
                     <text
@@ -276,7 +276,7 @@ export function DiaryCover({
             <button
               type="button"
               onClick={() => onOpenDiary(targetDate)}
-              className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-sage px-7 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-sage-dark"
+              className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-sage-dark px-7 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-sage"
             >
               <BookOpen className="h-4 w-4" />
               <span>

@@ -138,6 +138,10 @@ export function normalizeJournalState(raw: unknown): JournalState {
       input.careerChecklist && typeof input.careerChecklist === 'object'
         ? { ...input.careerChecklist }
         : {},
+    futureSelf:
+      input.futureSelf && typeof input.futureSelf === 'object'
+        ? { ...input.futureSelf }
+        : undefined,
     preferences: {
       ownerName:
         typeof input.preferences?.ownerName === 'string' ? input.preferences.ownerName : '',

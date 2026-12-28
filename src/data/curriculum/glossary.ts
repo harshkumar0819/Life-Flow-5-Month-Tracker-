@@ -274,6 +274,96 @@ export const CONCEPT_GLOSSARY: GlossaryEntry[] = [
     whyImportant: 'It is simple, natural with recursion, and solves connectivity and tree structure problems cleanly.',
     realProjectUse: 'File folder traversal, cycle detection, and dependency checks.',
   },
+  {
+    term: 'union-find',
+    simpleMeaning: 'Union-Find (also called DSU — Disjoint Set Union) is a data structure that keeps items in connected groups and quickly checks whether two items are already in the same group.',
+    whyImportant: 'It detects cycles in undirected graphs and merges connected accounts almost instantly.',
+    realProjectUse: 'Network connectivity, duplicate account merging, and Kruskal’s minimum spanning tree.',
+  },
+  {
+    term: 'dijkstra',
+    simpleMeaning: 'Dijkstra’s algorithm finds the cheapest shortest path from a starting point when every road/edge has a non-negative cost.',
+    whyImportant: 'Plain BFS only works when every step costs the same; Dijkstra handles real weighted distances.',
+    realProjectUse: 'GPS navigation, network packet routing, and delivery route planning.',
+  },
+  {
+    term: 'kadane',
+    simpleMeaning: 'Kadane’s algorithm scans a list once while keeping a running sum — dropping the old sum whenever it turns negative so you find the largest contiguous subarray sum.',
+    whyImportant: 'Turns a slow nested loop into a clean single-pass O(n) solution.',
+    realProjectUse: 'Finding the best streak of profit/loss days or peak signal window in logs.',
+  },
+  {
+    term: 'mvcc',
+    simpleMeaning: 'MVCC (Multi-Version Concurrency Control) lets PostgreSQL keep short-lived row versions so readers do not block writers and writers do not block readers.',
+    whyImportant: 'It is how real databases stay fast and safe when many users read and write at the same time.',
+    realProjectUse: 'PostgreSQL transactions, snapshots, and why `VACUUM` cleans old dead row versions.',
+  },
+  {
+    term: 'pgvector',
+    simpleMeaning: 'pgvector is a PostgreSQL extension that lets you store AI embedding vectors and search them by meaning right inside your regular SQL database.',
+    whyImportant: 'You do not need a separate paid vector database just to build a clean RAG backend.',
+    realProjectUse: 'Semantic document search, recommendations, and RAG knowledge assistants.',
+  },
+  {
+    term: 'bola',
+    simpleMeaning: 'BOLA (Broken Object Level Authorization) happens when an API forgets to check whether the logged-in user actually owns the specific item ID they requested.',
+    whyImportant: 'It is one of the most common and dangerous real-world API security bugs.',
+    realProjectUse: 'Preventing User B from reading `/orders/101` that belongs to User A (return `403 Forbidden`).',
+  },
+  {
+    term: 'idor',
+    simpleMeaning: 'IDOR (Insecure Direct Object Reference) is the everyday name for guessing another user’s ID in a URL (like `/invoices/102`) when the server skips an ownership check.',
+    whyImportant: 'Checking login (`401`) alone is never enough — always verify ownership (`403`) too.',
+    realProjectUse: 'Order APIs, profile downloads, and private document routes.',
+  },
+  {
+    term: 'cors',
+    simpleMeaning: 'CORS (Cross-Origin Resource Sharing) is a browser safety rule telling which frontend website addresses are allowed to call your backend API.',
+    whyImportant: 'Stops untrusted websites from secretly making API requests using a user’s browser session.',
+    realProjectUse: 'Allowing `http://localhost:5173` (or your deployed frontend domain) to talk to FastAPI.',
+  },
+  {
+    term: 'wsgi',
+    simpleMeaning: 'WSGI (Web Server Gateway Interface) is the older, synchronous Python standard for connecting web servers (like Gunicorn) to frameworks (like Flask/Django).',
+    whyImportant: 'Understanding WSGI vs ASGI helps you pick the right server setup for FastAPI.',
+    realProjectUse: 'Traditional synchronous Python web apps that handle one request per worker thread.',
+  },
+  {
+    term: 'asgi',
+    simpleMeaning: 'ASGI (Asynchronous Server Gateway Interface) is the modern Python standard that supports both async/await and normal routes, plus WebSockets.',
+    whyImportant: 'FastAPI runs on ASGI servers like Uvicorn so it can wait on many network calls concurrently.',
+    realProjectUse: 'FastAPI deployments behind Uvicorn/Gunicorn workers.',
+  },
+  {
+    term: 'dto',
+    simpleMeaning: 'DTO (Data Transfer Object) is a strict schema object (like a Pydantic `BaseModel`) describing the exact fields allowed in an API request or response.',
+    whyImportant: 'Separating input/output DTOs stops sensitive fields like `hashed_password` from leaking.',
+    realProjectUse: 'FastAPI `ProductCreate`, `ProductUpdate`, and `UserOut` Pydantic models.',
+  },
+  {
+    term: 'cte',
+    simpleMeaning: 'A CTE (Common Table Expression) uses `WITH name AS (...)` at the top of a SQL query to name a temporary result step so complex SQL reads top to bottom.',
+    whyImportant: 'Much easier to read and debug than deeply nested subqueries inside `FROM`.',
+    realProjectUse: 'Multi-step analytics reports, monthly revenue summaries, and ranking queries.',
+  },
+  {
+    term: 'dag',
+    simpleMeaning: 'A DAG (Directed Acyclic Graph) is a set of steps with one-way arrows showing “must happen before” and NO loops/cycles.',
+    whyImportant: 'If tasks loop forever in a circle, you can never finish them in order.',
+    realProjectUse: 'Database migration sequences, build pipelines, and topological sorting.',
+  },
+  {
+    term: 'ttl',
+    simpleMeaning: 'TTL (Time To Live) is the countdown timer after which a cached item automatically expires and gets refreshed from the database.',
+    whyImportant: 'Prevents users from seeing stale prices or old data forever while still keeping reads fast.',
+    realProjectUse: 'Redis product caches, DNS records, and temporary verification links.',
+  },
+  {
+    term: 'gil',
+    simpleMeaning: 'The GIL (Global Interpreter Lock) is a rule in standard CPython allowing only one thread to execute Python bytecode at a time inside a single process.',
+    whyImportant: 'Explains why Python threads speed up I/O waiting (APIs/files), while CPU-heavy math needs multiprocessing.',
+    realProjectUse: 'Choosing async/threads for web APIs vs multiple worker processes for heavy computation.',
+  },
 ];
 
 export function findMatchingGlossary(text: string): GlossaryEntry[] {

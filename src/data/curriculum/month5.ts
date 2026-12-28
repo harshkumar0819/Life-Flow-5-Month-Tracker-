@@ -194,7 +194,7 @@ export const MONTH_5_DAYS: CoreDaySpec[] = [
     objective: 'Ship your AI-powered capstone **`v1.0.0`**, celebrate 132 days of disciplined craft, and plan your next chapter.',
     subtopics: ['Capstone final release', 'Archive journal backup (JSON export)', 'Job application / freelance / open-source next-30-days plan'],
     theory: ['Consistency compounds quietly: 5 projects shipped, real systems understood, voice sharpened, 3D short rendered'],
-    exercise: ['Export a permanent JSON backup of THE LEVEL UP JOURNAL — 2027 and write your closing letter to yourself'],
+    exercise: ['Export a permanent JSON backup of The Discipline Diary – 2027 and write your closing letter to yourself'],
     dsa: [{ title: 'Revisit Your Favorite Solved Problem', difficulty: 'Medium', pattern: 'Personal Recap', url: 'https://neetcode.io/roadmap' }],
     projectAssignment: 'Publish **`ai-knowledge-assistant v1.0.0`** and attach your final portfolio summary.',
     resources: [R.techInterview, R.starMethod],

@@ -600,7 +600,89 @@ export function getDsaWorkedGuide(dayNumber: number, item: DSAPracticeItem, tota
   let complexity = 'Typical target: O(n) time, O(1)–O(n) space (verify with your own code).';
   let simpleExplanation = `Today you practise **${item.pattern}**: break the problem into one small repeatable rule instead of guessing random loops.`;
 
-  if (p.includes('sorting')) {
+  if (p.includes('arithmetic')) {
+    workedExample =
+      'Example: a = 4, b = 6, c = 8. First read/store numbers (`int()` or `float()`), compute total = a + b + c = 18, average = total / 3 = 6.0, then print both clearly.';
+    simpleExplanation =
+      'Basic arithmetic & I/O teaches the 3 core steps of almost every program: take input → calculate with variables → print a clear output.';
+    complexity = 'Time: O(1) (fixed steps) · Space: O(1).';
+  } else if (p.includes('loops & conditionals') || p.includes('conditional')) {
+    if (p.includes('loops')) {
+      workedExample =
+        'FizzBuzz trace for n = 1..5: 1→"1", 2→"2", 3→"Fizz" (divisible by 3), 4→"4", 5→"Buzz" (divisible by 5). Check divisible by BOTH 3 and 5 (`% 15 == 0`) FIRST so 15 prints "FizzBuzz"!';
+      simpleExplanation =
+        'Loops repeat work for every number from 1 to n; conditionals (`if / elif / else`) decide what to output for each case. Always check the strictest rule first.';
+      complexity = 'Time: O(n) (one pass 1..n) · Space: O(n) for the output list (or O(1) if printing).';
+    } else {
+      workedExample =
+        'Example: n = 3 → odd → print "Weird". n = 4 → even and between 2..5 → print "Not Weird". Test every branch boundary (2, 5, 6, 20, 21)!';
+      simpleExplanation =
+        'Conditionals let your program make decisions like a traffic signal. Write the clearest condition first and double-check boundary numbers (`<=` vs `<`).';
+      complexity = 'Time: O(1) · Space: O(1).';
+    }
+  } else if (p.includes('functions & loops')) {
+    workedExample =
+      'Sum of digits for n = 247: start total = 0. Take last digit `247 % 10 = 7` (total=7), shrink `247 // 10 = 24` → `4` (total=11) → `2` (total=13). Return 13.';
+    simpleExplanation =
+      'Wrapping a loop inside a clean function lets you reuse the logic for any input without rewriting code. Use `% 10` to peel off the last digit and `// 10` to drop it.';
+    complexity = 'Time: O(d) where d = number of digits · Space: O(1).';
+  } else if (p.includes('string framing') || p.includes('strings')) {
+    if (p.includes('framing') || item.title.toLowerCase().includes('encode')) {
+      workedExample =
+        'Encode `["hi", "a#b"]` using length-prefix framing → `"2#hi3#a#b"`. Decode reads the number before `#` (2), then takes EXACTLY 2 characters (`"hi"`), even if the string itself contains `#`!';
+      simpleExplanation =
+        'Joining words with a plain comma breaks when a word itself contains a comma. Prefixing each word with its exact length + `#` makes decoding 100% unambiguous.';
+      complexity = 'Time: O(total characters) · Space: O(total characters).';
+    } else {
+      workedExample =
+        'Length of Last Word on `"  fly me  to  moon  "`: call `.strip()` to remove outer spaces, `.split()` to get `["fly", "me", "to", "moon"]`, then return `len(words[-1])` → `4`.';
+      simpleExplanation =
+        'Strings are sequences of characters. Built-in helpers like `.strip()` and `.split()` (or scanning backwards from the end) handle extra spaces cleanly.';
+      complexity = 'Time: O(n) · Space: O(n) with `.split()` (or O(1) scanning from the right).';
+    }
+  } else if (p.includes('linked list')) {
+    workedExample =
+      'Reverse `1 → 2 → 3 → None`: keep `prev = None`, `curr = 1`. Each step save `nxt = curr.next`, flip `curr.next = prev`, then shift `prev = curr`, `curr = nxt`. Result: `3 → 2 → 1 → None`.';
+    simpleExplanation =
+      'A linked list is a chain of nodes where each node holds a value and a `.next` arrow. Always save `curr.next` in a temporary variable BEFORE re-pointing arrows so you never lose the rest of the list!';
+    complexity = 'Time: O(n) · Space: O(1) iterative.';
+  } else if (p.includes('fast/slow')) {
+    workedExample =
+      'Tortoise & Hare on `1 → 2 → 3 → 4 → 5`: `slow` moves 1 step, `fast` moves 2 steps. When `fast` reaches the end, `slow` is at the middle (`3`). If there is a cycle, `fast` laps and meets `slow`!';
+    simpleExplanation =
+      'Fast/Slow pointers use two runners moving at 2× and 1× speed through a linked list — finding the middle or detecting loops without extra memory.';
+    complexity = 'Time: O(n) · Space: O(1).';
+  } else if (p.includes('kadane')) {
+    workedExample =
+      'Max Subarray on `[-2, 1, -3, 4, -1, 2, 1]`: keep `cur` and `best`. At each `x`, decide: extend previous sum (`cur + x`) or start fresh at `x`? `cur = max(x, cur + x)` gives best = `6` (`[4, -1, 2, 1]`).';
+    simpleExplanation =
+      'Kadane’s rule says: if the running sum before today is negative, carrying it forward only hurts you — drop it and start fresh at the current number!';
+    complexity = 'Time: O(n) · Space: O(1).';
+  } else if (p.includes('expand center')) {
+    workedExample =
+      'On `"babad"`: treat each index (odd length, `l=r=i`) and each gap (even length, `l=i, r=i+1`) as a center and expand outward while `s[l] == s[r]`. Center `a` expands to `"bab"` (length 3).';
+    simpleExplanation =
+      'Every palindrome mirrors around its middle. Expanding outward from every possible center is simpler and faster than checking every substring from scratch.';
+    complexity = 'Time: O(n²) · Space: O(1) extra.';
+  } else if (p.includes('trie')) {
+    workedExample =
+      'Insert `"cat"` and `"car"`: root → `c` → `a` splits into `t` (end=True) and `r` (end=True). Searching prefix `"ca"` walks just 2 steps instead of checking every word in a list!';
+    simpleExplanation =
+      'A Trie (prefix tree) shares common starting letters like branches on a tree — making autocomplete and prefix checks super fast.';
+    complexity = 'Time: O(L) per insert/search (L = word length) · Space: O(total characters stored).';
+  } else if (p.includes('union-find') || p.includes('dsu')) {
+    workedExample =
+      'Edges `(1,2)`, `(2,3)`, `(1,3)`: union(1,2) puts them in one group, union(2,3) joins 3 to that group. When `(1,3)` arrives, `find(1) == find(3)` → already connected (cycle found)!';
+    simpleExplanation =
+      'Union-Find (also called DSU — Disjoint Set Union) tracks which items belong to the same group, with fast `find()` (with path compression) and `union()`.';
+    complexity = 'Time: ~O(α(n)) (nearly O(1)) per operation · Space: O(n).';
+  } else if (p.includes('dijkstra')) {
+    workedExample =
+      'Roads A→B (cost 10), A→C (cost 2), C→B (cost 3): min-heap pops A(0) → pushes C(2) & B(10) → pops C(2) → pushes better B(5)! Shortest A→B is `5` (not `10`).';
+    simpleExplanation =
+      'Dijkstra finds the cheapest path when edges have different non-negative weights. Always expand the cheapest unvisited node next using a min-heap (`heapq`).';
+    complexity = 'Time: O((V + E) log V) · Space: O(V + E).';
+  } else if (p.includes('sorting')) {
     if (dayNumber === 18) {
       workedExample =
         'Insertion Sort trace on [2, 4, 6, 8, 3]: save key = 3, shift 8→right, 6→right, 4→right, then insert 3 after 2 → [2, 3, 4, 6, 8].';
@@ -621,6 +703,12 @@ export function getDsaWorkedGuide(dayNumber: number, item: DSAPracticeItem, tota
     workedExample = 'Example: nums = [1, 2, 3, 4]. Keep running = 0 → step 1: 1 → step 2: 3 → step 3: 6 → step 4: 10. Output: [1, 3, 6, 10].';
     complexity = 'Time: O(n) · Space: O(1) extra (excluding output list).';
     simpleExplanation = 'A prefix sum remembers the running total so you never re-add earlier numbers again and again.';
+  } else if (p.includes('lru') || item.title.toLowerCase().includes('lru cache')) {
+    workedExample =
+      'LRU Cache (capacity 2): `put(1,A)`, `put(2,B)` → order `[1, 2]`. `get(1)` touches 1 → order `[2, 1]`. `put(3,C)` evicts least-recently-used `2` → order `[1, 3]`. Use a dict + doubly linked list (or Python `OrderedDict`).';
+    complexity = 'Time: O(1) for both `get` and `put` · Space: O(capacity).';
+    simpleExplanation =
+      'An LRU (Least Recently Used) Cache combines a Hash Map (instant lookup by key) with an ordered list (instant move-to-front and evict-oldest) so every operation stays O(1).';
   } else if (p.includes('hash set') || p.includes('set')) {
     workedExample = 'Example: nums = [1, 2, 3, 1]. Start seen = set(). Add 1, 2, 3. On the second 1, it is already in `seen` → return True!';
     complexity = 'Time: O(n) · Space: O(n) for the set.';
@@ -689,6 +777,18 @@ export function getDsaWorkedGuide(dayNumber: number, item: DSAPracticeItem, tota
     workedExample = 'Sort intervals by start time: [1,3] and [2,6] overlap because 2 ≤ 3 → merge to [1,6].';
     complexity = 'Time: O(n log n) for sorting · Space: O(n).';
     simpleExplanation = 'Almost every interval problem starts by sorting by start (or end) time, then checking adjacent overlaps.';
+  } else if (p.includes('cache') || p.includes('design')) {
+    workedExample =
+      'LRU Cache (capacity 2): `put(1,A)`, `put(2,B)` → order `[1, 2]`. `get(1)` touches 1 → order `[2, 1]`. `put(3,C)` evicts least-recently-used `2` → order `[1, 3]`. Use a dict + doubly linked list (or Python `OrderedDict`).';
+    complexity = 'Time: O(1) for both `get` and `put` · Space: O(capacity).';
+    simpleExplanation =
+      'An LRU (Least Recently Used) Cache combines a Hash Map (instant lookup by key) with an ordered list (instant move-to-front and evict-oldest) so every operation stays O(1).';
+  } else if (p.includes('personal recap')) {
+    workedExample =
+      'Pick 1 problem you struggled with in Month 1–2 (for example `Two Sum`, `Valid Parentheses`, or `LRU Cache`). Write the brute force first, then your clean optimal Python version with 2 edge-case tests.';
+    complexity = 'State your exact time and space Big-O clearly before running your tests.';
+    simpleExplanation =
+      'Today is your graduation check: proving how much calmer, clearer, and more independent you are compared to Day 1!';
   }
 
   const stretchByDay: Record<number, string> = {

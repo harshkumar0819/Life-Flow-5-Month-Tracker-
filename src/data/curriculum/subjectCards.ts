@@ -18,6 +18,16 @@ import {
 } from './richContent';
 import { TeacherLesson } from './teacher';
 
+export interface SimpleActionGuide {
+  whatLearning: string;
+  whatNeed: string;
+  doFirst: string;
+  doNext: string;
+  tryYourself: string;
+  checkResult: string;
+  finishLabel: string;
+}
+
 export interface SubjectMissionCard {
   subject: SubjectKey;
   title: string;
@@ -81,6 +91,8 @@ export interface SubjectMissionCard {
   expectedResult: string;
   /** G. Test yourself */
   testYourself: string;
+  /** Exact 7-step beginner Action Guide shown right at the top of Today's Diary */
+  actionGuide: SimpleActionGuide;
   /** Optional extra lines (e.g. Git commands, English correction) */
   extraTip?: string;
 }
@@ -198,8 +210,8 @@ export function buildSubjectMissionCards(
       accentBg: 'bg-[#f4f8f3]',
       accentBorder: 'border-sage/30',
       accentTitle: 'text-sage-dark',
-      whatLearn: `**Chapter:** ${chapterMeta.chapter} — **Topic:** ${plan.theme}. Subtopics: ${plan.subtopics.join(', ')}.`,
-      whyLearn: `${lesson.decodedTerms[0]?.whyImportant ?? 'Backend developers rely on this concept to write clean, reliable code.'} Real-world use: ${chapterMeta.realWorldUse}`,
+      whatLearn: `**${chapterMeta.chapter}:** ${plan.theme}. Key parts: ${plan.subtopics.join(', ')}.`,
+      whyLearn: `${lesson.decodedTerms[0]?.whyImportant ?? 'You need this to write clean, safe backend code.'} In real apps: ${chapterMeta.realWorldUse}`,
       learnLinks: pythonLearnLinks,
       practiceLinks: pythonPracticeLinks,
       whereLearn: pythonLearnLinks.map((l) => ({ title: l.title, url: l.url })),
@@ -211,6 +223,31 @@ export function buildSubjectMissionCards(
       detailedQuestions: curatedQAs,
       expectedResult: lesson.expectedOutput,
       testYourself: lesson.independentChallenge,
+      actionGuide: {
+        whatLearning:
+          plan.dayNumber === 1
+            ? 'Learn how to print text and store values in variables in Python.'
+            : `Learn ${plan.theme} in simple steps.`,
+        whatNeed: `VS Code + file \`${lesson.followAlongFile}\` + ${chapterMeta.learn.title}${/free/i.test(chapterMeta.learn.title) ? '' : ' (free)'}.`,
+        doFirst:
+          plan.dayNumber === 1
+            ? 'Open VS Code and create `day01.py`.'
+            : `Open VS Code and create or open \`${lesson.followAlongFile}\`.`,
+        doNext:
+          plan.dayNumber === 1
+            ? 'Type `print("Hello World")` and the starter variables below, then run `python day01.py`.'
+            : `Read ${chapterMeta.learn.title} (15 min), then type the starter code for **${plan.subtopics[0] ?? plan.theme}**.`,
+        tryYourself:
+          plan.dayNumber === 1
+            ? 'Try printing your own name, age, and college using variables.'
+            : plan.codingExercises[0] ?? lesson.independentChallenge,
+        checkResult:
+          STARTER_EXAMPLE_META[plan.dayNumber]?.expected ??
+          (plan.dayNumber === 1
+            ? 'Your terminal shows `Hello World` and your name, age, and college on separate lines.'
+            : lesson.expectedOutput),
+        finishLabel: 'Mark Python Complete',
+      },
     },
     {
       subject: 'dsa',
@@ -235,12 +272,12 @@ export function buildSubjectMissionCards(
       accentTitle: 'text-[#7a5b39]',
       whatLearn: `**${dsaGuide.chapter}** — ${dsaGuide.simpleExplanation} ${lesson.dsaPlainHint}`,
       whyLearn:
-        'DSA trains you to break messy problems into small fast steps — useful for both coding interviews and keeping real apps responsive.',
+        'DSA helps you split big problems into fast, small steps — great for interviews and real apps.',
       learnLinks: [dsaGuide.learnLink],
       practiceLinks: dsaPracticeLinks,
       whereLearn: plan.dsaQuestions.map((q) => ({ title: `${q.title} (${q.difficulty})`, url: q.url })),
       steps: lesson.dsaSteps,
-      createOrPractise: `Solve ${plan.dsaQuestions.map((q) => `**${q.title}** (${q.difficulty})`).join(' → ')} (${dsaGuide.problemCount}) in Python and log mistakes in your DSA Tracker.`,
+      createOrPractise: `Solve ${plan.dsaQuestions.map((q) => `**${q.title}** (${q.difficulty})`).join(' → ')} in Python. (${dsaGuide.problemCount}) Log any mistake in DSA Tracker.`,
       workedExample: {
         text: dsaGuide.workedExample,
         complexity: dsaGuide.complexity,
@@ -248,8 +285,17 @@ export function buildSubjectMissionCards(
       },
       extraTip: dsaExtraTip,
       expectedResult:
-        'Your solution passes sample and edge-case tests (empty, 1 item, duplicates) and you can state its time & space complexity in one sentence.',
+        'Your code passes sample and edge cases (empty, 1 item, duplicates). You can say its Big-O in 1 line.',
       testYourself: dsaGuide.independentChallenge,
+      actionGuide: {
+        whatLearning: `Learn **${dsaPrimary?.pattern ?? 'today’s pattern'}** by solving **${dsaPrimary?.title ?? 'today’s problem'}** (${dsaPrimary?.difficulty ?? 'Easy'}).`,
+        whatNeed: `VS Code (Python) + free problem link: ${dsaPrimary?.title ?? 'DSA problem'}.`,
+        doFirst: `Read the pattern rule: ${dsaGuide.simpleExplanation.replace(/\*\*/g, '')}`,
+        doNext: `Trace 1 small example on paper: ${dsaGuide.workedExample}`,
+        tryYourself: `Solve **${dsaPrimary?.title ?? 'today’s problem'}** in Python. Test empty, 1-item, and duplicate inputs.`,
+        checkResult: `Your code passes all sample tests. Target complexity: ${dsaGuide.complexity}`,
+        finishLabel: 'Mark DSA Complete',
+      },
     },
     {
       subject: 'project',
@@ -297,7 +343,7 @@ export function buildSubjectMissionCards(
       ],
       whereLearn: [{ title: practiceSpot.label, url: practiceSpot.url }],
       steps: lesson.projectSteps,
-      createOrPractise: `Implement and test today’s slice: ${plan.projectAssignment}`,
+      createOrPractise: `Build and run: ${plan.projectAssignment}`,
       runAndTest: {
         file: lesson.projectSteps[0] ?? 'Your current project module',
         runCmd: projectGuide.runCommand,
@@ -307,7 +353,18 @@ export function buildSubjectMissionCards(
       },
       expectedResult: projectGuide.expectedResult,
       testYourself:
-        'Test your new feature with 1 normal input and 1 invalid input (empty text, negative number, or unauthorized user). Confirm it fails safely.',
+        'Try 1 normal input and 1 bad input (empty, negative, or wrong user). Make sure it fails safely.',
+      actionGuide: {
+        whatLearning: `Build today’s slice of **${monthInfo.projectTitle}**: ${projectGuide.featureName}.`,
+        whatNeed: `VS Code + \`${monthInfo.projectTitle}\` folder + terminal (\`${projectGuide.runCommand}\`).`,
+        doFirst: (lesson.projectSteps[0] ?? '').toLowerCase().startsWith('open your project folder')
+          ? lesson.projectSteps[0]
+          : `Open your project folder. ${lesson.projectSteps[0] ?? 'Run `git status` to start clean.'}`,
+        doNext: `Build this exact feature: ${plan.projectAssignment}`,
+        tryYourself: `Run \`${projectGuide.runCommand}\` and check: ${projectGuide.testInstruction}`,
+        checkResult: `${projectGuide.expectedResult} Database: ${projectDb.dbChange}`,
+        finishLabel: 'Mark Project Complete',
+      },
     },
     {
       subject: 'english',
@@ -316,8 +373,8 @@ export function buildSubjectMissionCards(
       chapterNumber: engCh.number,
       chapterLabel: engCh.label,
       topic: `5 words · Grammar · ${plan.isSunday ? 'Reflection' : plan.isSaturday ? 'Mock Interview' : 'Speaking'}`,
-      objective: 'Build clear spoken and written English using 5 new words, grammar practice, and a 2-minute explanation aloud.',
-      notebookWork: `Write today’s 5 vocabulary words with meanings, 1 own sentence for 2 of them, and the corrected sentence fix.`,
+      objective: 'Practise 5 new words, 1 grammar tip, and speak aloud for 2 minutes.',
+      notebookWork: `Write today’s 5 words, meanings, 2 own sentences, and the fixed sentence.`,
       practiceQuestions: [
         `Grammar: ${englishLesson.grammarExercise}`,
         `Writing: ${englishLesson.writingExercise}`,
@@ -357,10 +414,10 @@ export function buildSubjectMissionCards(
       ],
       whereLearn: [{ title: englishLesson.listeningTitle, url: englishLesson.listeningUrl }],
       steps: [
-        'Read all 5 vocabulary words and their example sentences aloud once (8 min).',
-        `Listening (10 min): ${englishLesson.listeningInstruction}`,
-        `Speaking (5 min): ${englishLesson.speakingTopic}`,
-        `Writing & Grammar (7 min): Complete the writing exercise and sentence correction below.`,
+        'Read all 5 words and examples aloud once (8 min).',
+        `Listen (10 min): ${englishLesson.listeningInstruction}`,
+        `Speak (5 min): ${englishLesson.speakingTopic}`,
+        'Write & fix (7 min): Do the writing task and sentence fix below.',
       ],
       englishDetail: {
         vocabItems: englishLesson.vocabItems,
@@ -372,8 +429,17 @@ export function buildSubjectMissionCards(
       },
       createOrPractise: englishLesson.writingExercise,
       expectedResult:
-        'You spoke clearly aloud for 2+ minutes, wrote 3–4 simple correct sentences, and fixed the mistake exercise honestly.',
-      testYourself: `Correction exercise: Fix “${englishLesson.correctionWrong}” before revealing the answer below.`,
+        'You spoke for 2+ minutes, wrote 3–4 clear sentences, and fixed the mistake.',
+      testYourself: `Fix this sentence: “${englishLesson.correctionWrong}”`,
+      actionGuide: {
+        whatLearning: 'Learn 5 useful English words, practise speaking aloud, and write 1 short paragraph.',
+        whatNeed: `${englishLesson.listeningUrl.includes('writeandimprove') ? 'Free writing tool' : 'Free audio'} (${englishLesson.listeningTitle}) + your diary notebook.`,
+        doFirst: `${englishLesson.listeningUrl.includes('writeandimprove') ? 'Write (10 min):' : 'Listen (10 min):'} ${englishLesson.listeningInstruction}`,
+        doNext: `Learn these 5 words aloud: ${englishLesson.vocabItems.map((v) => `**${v.word}**`).join(', ')}.`,
+        tryYourself: `Speak 5 sentences aloud (topic: ${englishLesson.speakingTopic}). Then write: ${englishLesson.writingExercise}`,
+        checkResult: `Sentence fix: “${englishLesson.correctionWrong}” → “${englishLesson.correctionRight}”`,
+        finishLabel: 'Mark English Complete',
+      },
       extraTip: `Correction: “${englishLesson.correctionRight}”`,
     },
     {
@@ -411,19 +477,28 @@ export function buildSubjectMissionCards(
       ],
       whereLearn: [{ title: richBlender.resourceTitle, url: richBlender.resourceUrl }],
       steps: [
-        `Open Blender and save a fresh file named \`${lesson.blenderFileName}\`.`,
-        `Use **${richBlender.tool}**: ${richBlender.task}`,
-        `Laptop setting: ${richBlender.settings}`,
-        `Visual self-check: ${richBlender.selfCheck}`,
+        `Open Blender. Save as \`${lesson.blenderFileName}\`.`,
+        `Tool: **${richBlender.tool}** — ${richBlender.task}`,
+        `Setting: ${richBlender.settings}`,
+        `Check: ${richBlender.selfCheck}`,
       ],
       blenderDetail: {
         tool: richBlender.tool,
         settings: richBlender.settings,
         selfCheck: richBlender.selfCheck,
       },
-      createOrPractise: `Create and save your object/scene as \`${lesson.blenderFileName}\`. Deliverable: ${richBlender.deliverable}`,
+      createOrPractise: `Save \`${lesson.blenderFileName}\`. Goal: ${richBlender.deliverable}`,
       expectedResult: richBlender.deliverable,
       testYourself: richBlender.selfCheck,
+      actionGuide: {
+        whatLearning: `Use **${richBlender.tool}** to create: ${richBlender.deliverable.replace(/\.+$/, '')}.`,
+        whatNeed: `Blender + new file \`${lesson.blenderFileName}\`.`,
+        doFirst: `Open Blender and save a new file named \`${lesson.blenderFileName}\`.`,
+        doNext: `Select tool **${richBlender.tool}**. Set: ${richBlender.settings}`,
+        tryYourself: richBlender.task,
+        checkResult: richBlender.selfCheck,
+        finishLabel: 'Mark Blender Complete',
+      },
     },
     {
       subject: 'revision',
@@ -470,14 +545,25 @@ export function buildSubjectMissionCards(
       ],
       whereLearn: [{ title: 'Pro Git Book (Free)', url: 'https://git-scm.com/book/en/v2' }],
       steps: [
-        'Spend 10 min answering today’s 3 revision questions aloud without opening notes.',
-        `Review code file: open \`${prevPlan ? `day${String(prevPlan.dayNumber).padStart(2, '0')}` : 'day01'}\` or today’s file \`${lesson.followAlongFile}\` and check clear variable names.`,
-        `Save in GitHub: ${plan.githubTask}`,
+        'Answer today’s 3 recall questions aloud without notes (10 min).',
+        `Check \`${prevPlan ? `day${String(prevPlan.dayNumber).padStart(2, '0')}` : 'day01'}\` or \`${lesson.followAlongFile}\` for clean names.`,
+        `Push to GitHub: ${plan.githubTask}`,
       ],
-      createOrPractise: `Run the Git commands below inside your project folder after checking \`git status\` lists NO secrets or \`.env\` files.`,
+      createOrPractise: `Check \`git status\` has NO secrets or \`.env\` files. Then run the Git commands below.`,
       expectedResult:
-        'Your latest clean commit is visible on GitHub with a meaningful message and zero secret files included.',
+        'Your commit shows on GitHub with a clear message and zero secret files.',
       testYourself: plan.revisionQuestions[0] ?? 'Explain today’s main topic in 2 plain-English sentences without looking at notes.',
+      actionGuide: {
+        whatLearning: prevPlan
+          ? `Revise **Day ${prevPlan.dayNumber} (${prevPlan.theme})** and push today’s work to GitHub.`
+          : 'Review today’s main ideas and make your very first clean Git commit.',
+        whatNeed: `Terminal (Git) + GitHub repo + your notes.`,
+        doFirst: 'Close your notes and answer today’s 3 Quick Test questions aloud (10 min).',
+        doNext: `Open \`${prevPlan ? `day${String(prevPlan.dayNumber).padStart(2, '0')}` : 'day01'}\` or \`${lesson.followAlongFile}\` and check for clean names.`,
+        tryYourself: `Run \`git status\` (confirm NO \`.env\` or secret files), then: ${getSimpleGitCommands(plan.dayNumber)} (${plan.githubTask}).`,
+        checkResult: 'Your latest commit appears on GitHub with a clear message and no secrets.',
+        finishLabel: 'Mark Revision Complete',
+      },
       extraTip: `Git commands: ${getSimpleGitCommands(plan.dayNumber)}`,
     },
   ];

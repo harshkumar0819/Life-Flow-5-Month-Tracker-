@@ -8,6 +8,9 @@ export type SubjectKey =
 
 export type NavTab =
   | 'journal'
+  | 'future'
+  | 'discipline'
+  | 'reflection'
   | 'career'
   | 'practice'
   | 'roadmap'
@@ -181,6 +184,8 @@ export interface DayEntry {
   spacedRevisions?: Record<string, SpacedRevisionState>;
   /** Phase 3 optional English self-feedback rubric (1..5 each, zero auto-XP). */
   englishRubric?: EnglishRubricState;
+  /** Mentor optional list of missed task IDs explicitly scheduled for later (never auto-completed). */
+  deferredTasks?: string[];
   selfRating?: number; // 1..5
   sectionLogs?: Partial<Record<SubjectKey, SectionLog>>;
   taskStatuses?: Record<string, TaskStatusFlag>;
@@ -319,6 +324,15 @@ export interface JobApplication {
   notes?: string;
 }
 
+export interface FutureSelfJournal {
+  whyStudying?: string;
+  oneYearVision?: string;
+  careerAmbition?: string;
+  habitsToBuild?: string;
+  progressLetter?: string;
+  updatedAt?: string;
+}
+
 export interface JournalState {
   version: 1;
   updatedAt: string;
@@ -334,6 +348,8 @@ export interface JournalState {
   assessments?: Record<string, AssessmentRecord>;
   jobApplications?: JobApplication[];
   careerChecklist?: Record<string, boolean>;
+  /** Optional handwritten goal journal ("My Future Self") — backward-compatible. */
+  futureSelf?: FutureSelfJournal;
   preferences: JournalPreferences;
 }
 

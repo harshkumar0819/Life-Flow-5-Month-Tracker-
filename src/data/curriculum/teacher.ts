@@ -55,36 +55,36 @@ function getSuggestedFileName(dayNumber: number, theme: string): string {
 
 function getExactResourceInstruction(url: string, theme: string): string {
   if (url.includes('docs.python.org/3/tutorial/')) {
-    return `Open the section related to "${theme}". Read slowly and type every small example yourself instead of copy-pasting.`;
+    return `Open "${theme}". Read slowly. Type each small example yourself.`;
   }
   if (url.includes('realpython.com')) {
-    return 'Read the first half with the examples open side by side in VS Code. Skip advanced side-notes on your first pass.';
+    return 'Read the first half with VS Code open. Skip advanced notes for now.';
   }
   if (url.includes('sqlbolt.com')) {
-    return 'Open the matching lesson number and complete the interactive exercises right in the browser until every checkmark turns green.';
+    return 'Open the matching lesson. Solve until every check turns green.';
   }
   if (url.includes('postgresql.org/docs')) {
-    return 'Read the short intro and example queries, then run a similar query in your own local `psql` terminal.';
+    return 'Read the short examples. Run a similar query in your local `psql`.';
   }
   if (url.includes('fastapi.tiangolo.com')) {
-    return 'Follow the official step-by-step snippet on the page and immediately test the endpoint inside `http://127.0.0.1:8000/docs`.';
+    return 'Follow the short example. Test it at `http://127.0.0.1:8000/docs`.';
   }
   if (url.includes('docs.pytest.org')) {
-    return 'Read the "Get Started" / example section and run `pytest` in your terminal after writing each tiny test.';
+    return 'Read the example. Run `pytest` after each tiny test.';
   }
   if (url.includes('docs.docker.com')) {
-    return 'Follow the commands carefully one by one and notice what each command prints in your terminal.';
+    return 'Run each command one by one. Read what it prints.';
   }
   if (url.includes('docs.aws.amazon.com')) {
-    return 'Skim the overview and security best-practices box first so you stay safely inside free tier and least privilege.';
+    return 'Read the overview and safety box first. Stay on the free tier.';
   }
   if (url.includes('docs.github.com')) {
-    return 'Read the quickstart guide and apply the exact step inside your own project repository.';
+    return 'Read the quickstart. Apply the exact step in your repo.';
   }
   if (url.includes('leetcode.com') || url.includes('neetcode.io')) {
-    return 'Read the problem statement twice, test an example on paper first, and try for 20 minutes before looking at any hint.';
+    return 'Read twice. Trace 1 small example on paper. Try for 20 min before hints.';
   }
-  return 'Read the main beginner section carefully, take 3 short bullet notes in your own words, and try one small example.';
+  return 'Read the beginner section. Write 3 short notes. Try 1 small example.';
 }
 
 /**
@@ -343,43 +343,43 @@ export function buildTeacherLesson(plan: DayPlan, prevPlan: DayPlan | null): Tea
   }));
 
   const followAlongSteps = [
-    `Open your project workspace (or create a small scratch file named \`${fileName}\`).`,
-    `Read the first free resource above for 15–20 minutes and note down the main idea of **${firstTopic}** in plain words.`,
-    `Now build the guided exercise step by step: ${plan.codingExercises[0]}`,
+    `Open \`${fileName}\` (or your project folder).`,
+    `Read the first free link above (15–20 min) to learn **${firstTopic}**.`,
+    `Type the example and do: ${plan.codingExercises[0]}`,
     plan.codingExercises[1]
-      ? `Next, complete the second part: ${plan.codingExercises[1]}`
-      : `Run your file from the terminal and verify every output matches what you expected.`,
-    `Pause and fix any error message yourself by reading the *last line* of the error first — that is where Python tells you what actually broke.`,
+      ? `Next, finish part 2: ${plan.codingExercises[1]}`
+      : `Run the file. Check if your output matches what you expected.`,
+    `Hit an error? Read the *last line* first. Fix one thing and run again.`,
   ];
 
   const dsaPrimary = plan.dsaQuestions[0];
   const dsaPlainHint = dsaPrimary
-    ? `Today's pattern is **${dsaPrimary.pattern}**. Don't jump straight into typing — trace one tiny example (3–5 items) on paper first to see the pattern naturally.`
-    : 'Trace one tiny example on paper first before writing Python code.';
+    ? `Today's pattern: **${dsaPrimary.pattern}**. Trace 1 tiny example (3–5 items) on paper before you type.`
+    : 'Trace 1 tiny example on paper before you type.';
 
   const dsaSteps = [
-    'Open the problem link and read the input/output examples slowly twice.',
-    'Write a simple brute-force idea on paper first, then spot what repeated work you can avoid.',
-    'Code your solution in Python cleanly and test empty input, 1-item input, and duplicate values.',
-    'Write down the time and space complexity in one line inside your DSA Tracker.',
+    'Read the problem twice. Check the sample inputs and outputs.',
+    'Write a simple idea on paper. Spot repeated work you can skip.',
+    'Write the Python code. Test empty, 1-item, and duplicate inputs.',
+    'Note time and space Big-O in 1 line in your DSA Tracker.',
   ];
 
   const projectSteps = [
-    `Open your current monthly project repository and pull the latest changes (\`git status\`).`,
-    `Complete today's exact slice: ${plan.projectAssignment}`,
-    `Test that your new code works without breaking yesterday's features.`,
+    `Open your project folder. Run \`git status\` to start clean.`,
+    `Build today's slice: ${plan.projectAssignment}`,
+    `Run it and check yesterday's features still work.`,
   ];
 
   const blenderSteps = [
-    `Open Blender and save a fresh version named \`${blenderFile}\` (never overwrite yesterday's good save!).`,
-    `Follow today's exact exercise slowly: ${plan.blenderDrill.task}`,
-    `Orbit around your scene from 2–3 angles to check clean shape, lighting, or motion before closing.`,
+    `Open Blender. Save a new file named \`${blenderFile}\`.`,
+    `Follow this step: ${plan.blenderDrill.task}`,
+    `Orbit around your scene from 2 angles. Check shape and lighting.`,
   ];
 
   return {
-    missionPlain: `${plan.objective} Take it one calm step at a time — finish today's small example before moving to the next section.`,
+    missionPlain: `${plan.objective} Go step by step — finish today's small task before moving on.`,
     whatYouWillLearn: plan.subtopics.map(
-      (s, i) => `Step ${i + 1}: Understand **${s}** in simple terms and see where it fits in real code.`
+      (s, i) => `Step ${i + 1}: Learn **${s}** and try it in real code.`
     ),
     theoryParagraphs,
     decodedTerms: glossaryNotes,
@@ -387,22 +387,22 @@ export function buildTeacherLesson(plan: DayPlan, prevPlan: DayPlan | null): Tea
     whereToLearn,
     followAlongFile: fileName,
     followAlongSteps,
-    expectedOutput: `Your \`${fileName}\` (or workspace step) runs cleanly with zero unexpected errors and demonstrates ${firstTopic} and ${secondTopic} working on real test inputs.`,
-    notesToWrite: `Write 2–3 simple sentences explaining **${firstTopic}** as if you were teaching a beginner friend — plus 1 mistake you want to avoid.`,
-    independentChallenge: `Without looking at your notes or copying code, modify today's example with new test data (or a stricter edge case like empty/negative input) and make it handle the change cleanly.`,
-    howToTestIndependently: `Run your code on 1 normal input, 1 empty/boundary input, and 1 intentionally invalid input. Confirm the output behaves clearly in all three cases.`,
+    expectedOutput: `\`${fileName}\` runs with no errors and shows **${firstTopic}** and **${secondTopic}** working.`,
+    notesToWrite: `Write 2 simple sentences about **${firstTopic}**. Add 1 mistake to avoid.`,
+    independentChallenge: `Close your notes. Change today's example with new data (try empty or negative input) and run it again.`,
+    howToTestIndependently: `Test 1 normal input, 1 empty input, and 1 wrong input. Check each answer makes sense.`,
     dsaPlainHint,
     dsaSteps,
-    projectConnection: `Every small step today builds directly into your Month ${plan.monthIndex} portfolio project — so you learn the concept once and apply it immediately in a real codebase instead of forgetting it after watching a tutorial.`,
+    projectConnection: `Today's piece goes straight into your Month ${plan.monthIndex} project so you learn by building.`,
     projectSteps,
     blenderFileName: blenderFile,
     blenderSteps,
     blenderExpectedResult: plan.blenderDrill.deliverable,
-    selfTestHowToCheck: 'Close your code and resource tabs, then answer each question aloud in simple English. For anything fuzzy, re-read that single bullet in Step 3 (Simple Theory) and try one 3-line example.',
+    selfTestHowToCheck: 'Close your code and tabs. Answer aloud in simple English. Re-read only what feels fuzzy.',
     deliverablesList: [
       ...plan.definitionOfDone,
       `Saved Blender file: \`${blenderFile}\``,
-      `Updated notes & reflection inside this diary page`,
+      `Short notes saved on this page`,
     ],
   };
 }

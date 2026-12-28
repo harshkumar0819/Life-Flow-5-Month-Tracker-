@@ -34,9 +34,16 @@ import {
   getMonthProgress,
   getWeekProgress,
 } from '../lib/analytics';
-import { getChapterMasterySummary, getPreviousDayUnfinished } from '../lib/mastery';
+import { getCompletedDaysCount } from '../lib/growth';
+import { getChapterMasterySummary } from '../lib/mastery';
+import {
+  getDailyMentorMessage,
+  getMissedDayRecovery,
+  getSubjectJourneyStages,
+} from '../lib/mentor';
 import { computeRewardsSummary, getDayEarnedXP } from '../lib/rewards';
 import { calculateStreakSummary } from '../lib/streaks';
+import { FocusModeModal } from './FocusModeModal';
 import {
   ChapterMastery,
   DayEntry,
@@ -131,6 +138,7 @@ export function DailyJournalView({
   onOpenCover,
   onToggleTask,
   onUpdateDayEntry,
+  onAddRecordedMinutes,
   onNavigateTab,
 }: DailyJournalViewProps) {
   const plan = getDayPlan(activeDate);
@@ -151,9 +159,13 @@ export function DailyJournalView({
     [plan.dayNumber, allPlans]
   );
 
-  const carryover = useMemo(
-    () => getPreviousDayUnfinished(activeDate, state),
+  const recovery = useMemo(
+    () => getMissedDayRecovery(activeDate, state),
     [activeDate, state]
+  );
+  const mentorLine = useMemo(
+    () => getDailyMentorMessage(plan.dayNumber),
+    [plan.dayNumber]
   );
 
   const entry = state.dayEntries[activeDate];
@@ -161,6 +173,7 @@ export function DailyJournalView({
   const weekProgress = getWeekProgress(plan.weekNumber, state);
   const monthProgress = getMonthProgress(plan.monthIndex, state);
   const streak = calculateStreakSummary(state, activeDate);
+  const completedDaysCount = useMemo(() => getCompletedDaysCount(state), [state]);
   const recordedMinutes = getDayRecordedMinutes(activeDate, state);
   const dayXP = useMemo(() => getDayEarnedXP(activeDate, state), [activeDate, state]);
   const rewards = useMemo(() => computeRewardsSummary(state, activeDate), [state, activeDate]);
@@ -173,6 +186,7 @@ export function DailyJournalView({
 
   // Which subject card is expanded right now (null shows the calm list of all 6 subjects)
   const [openSubject, setOpenSubject] = useState<SubjectKey | null>(null);
+  const [focusOpen, setFocusOpen] = useState(false);
   const [revealFix, setRevealFix] = useState(false);
   const [rewardToast, setRewardToast] = useState<string | null>(null);
   const prevXPRef = useRef<number>(rewards.totalXP);
@@ -336,12 +350,31 @@ export function DailyJournalView({
   const completedTodayTasks = plan.tasks.filter((t) => Boolean(state.completedTasks[t.id]));
   const remainingTodayTasks = plan.tasks.filter((t) => !state.completedTasks[t.id]);
   const nextStepGlobal = getNextUnfinishedCard();
+  const currentActionCard =
+    (openSubject ? subjectCards.find((c) => c.subject === openSubject) : null) ??
+    nextStepGlobal ??
+    subjectCards[0];
+  const currentCardStatus = getCardStatus(currentActionCard);
+  const currentNextCard = getNextUnfinishedCard(currentActionCard.subject);
+  const currentActionIdx = subjectCards.findIndex((c) => c.subject === currentActionCard.subject);
+
+  const completeWholeCard = (card: SubjectMissionCard) => {
+    const nextConfirmations: Record<string, TaskConfirmation> = {
+      ...(entry?.taskConfirmations ?? {}),
+    };
+    for (const suf of card.taskSuffixes) {
+      const taskId = `${activeDate}:${suf}`;
+      nextConfirmations[taskId] = 'completed';
+      if (!state.completedTasks[taskId]) onToggleTask(taskId);
+    }
+    onUpdateDayEntry(activeDate, { taskConfirmations: nextConfirmations });
+  };
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-[920px]">
-      <article className="notebook-book w-full min-w-0 rounded-xl bg-[#fffdf8] animate-page-fade">
+      <article className="notebook-book notebook-margin-line w-full min-w-0 rounded-xl bg-[#fffcf5] animate-page-fade">
         {/* 1. TODAY'S HEADER */}
-        <header className="border-b border-beige bg-gradient-to-b from-[#faf6ee] to-[#fffdf8] px-4 pt-5 pb-5 sm:px-8 sm:pt-7">
+        <header className="border-b border-beige bg-gradient-to-b from-[#f5f0e6] to-[#fffcf5] px-4 pt-5 pb-5 sm:px-8 sm:pt-7 md:pl-16">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -397,9 +430,34 @@ export function DailyJournalView({
             <p className="text-xs font-medium text-sage-dark">
               Hello {ownerName} — here is your simple plan for today.
             </p>
-            <h1 className="font-hand text-4xl font-bold leading-none text-[#2c3b2e] sm:text-6xl">
-              Day {plan.dayNumber} of {TOTAL_PROGRAM_DAYS}
-            </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-hand text-4xl font-bold leading-none text-[#3d352e] sm:text-6xl">
+                Day {plan.dayNumber} of {TOTAL_PROGRAM_DAYS}
+              </h1>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 36 36"
+                className="h-7 w-7 shrink-0 text-sage/70 sm:h-8 sm:w-8"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              >
+                <path d="M18 5v26M5 18h26M10 10l16 16M26 10L10 26" opacity="0.45" />
+                <circle cx="18" cy="18" r="2.5" fill="currentColor" fillOpacity="0.45" />
+              </svg>
+            </div>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 180 10"
+              className="h-2.5 w-36 text-[#b2c4af]"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <path d="M3 6 Q45 1, 90 6 T177 5" />
+            </svg>
             <p className="text-[15px] text-ink-soft">
               {plan.weekday}, {formatJournalDateHeading(activeDate)}
               <span className="mx-2 text-beige-strong">·</span>
@@ -412,94 +470,368 @@ export function DailyJournalView({
               <strong className="font-semibold text-sage-dark">Today&apos;s goal:</strong>{' '}
               {plan.objective}
             </p>
-          </div>
-
-          {/* 4. SIMPLE PROGRESS & REWARDS STRIP */}
-          <div className="mt-5 rounded-xl border border-beige bg-sheet p-4 space-y-3">
-            <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-3 md:grid-cols-6">
-              <div>
-                <div className="font-mono text-lg font-semibold text-sage-dark">{dayProgress.percent}%</div>
-                <div className="text-[11px] text-ink-muted">Today</div>
-              </div>
-              <div>
-                <div className="font-mono text-lg font-semibold text-ink">{weekProgress.percent}%</div>
-                <div className="text-[11px] text-ink-muted">Week {plan.weekNumber}</div>
-              </div>
-              <div>
-                <div className="font-mono text-lg font-semibold text-ink">{monthProgress.percent}%</div>
-                <div className="text-[11px] text-ink-muted">Month {plan.monthIndex}</div>
-              </div>
-              <div>
-                <div className="font-mono text-lg font-semibold text-ink">
-                  {dayProgress.completed}/{dayProgress.total}
-                </div>
-                <div className="text-[11px] text-ink-muted">Done / Total</div>
-              </div>
-              <div>
-                <div className="inline-flex items-center gap-1 font-mono text-lg font-semibold text-[#8a5722]">
-                  <Flame className="h-4 w-4 text-[#d19044]" />
-                  {streak.currentStreak}d
-                </div>
-                <div className="text-[11px] text-ink-muted">Streak</div>
-              </div>
+            <p className="break-words font-hand text-2xl leading-snug text-sage-dark sm:text-[26px]">
+              “{mentorLine}”
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-2">
               <button
                 type="button"
-                onClick={() => onNavigateTab('analytics')}
-                className="rounded-lg border border-sage/30 bg-sage-soft/70 px-2 py-1 transition hover:bg-sage-soft"
-                title="Open full Analytics & Badges"
+                onClick={() => setFocusOpen(true)}
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-sage-dark px-5 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-sage"
               >
-                <div className="inline-flex items-center gap-1 font-mono text-sm font-semibold text-sage-dark">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {rewards.totalXP} XP
-                </div>
-                <div className="inline-flex items-center gap-1 text-[10.5px] text-sage-dark">
-                  <Award className="h-3 w-3" />
-                  {rewards.earnedBadges.length} badges
-                </div>
+                <Play className="h-4 w-4" />
+                <span>
+                  {dayProgress.total - dayProgress.completed > 0
+                    ? 'Start Learning'
+                    : 'Review Today in Focus Mode'}
+                </span>
               </button>
+              <span className="font-mono text-xs text-ink-soft">
+                {dayProgress.completed} done · {Math.max(0, dayProgress.total - dayProgress.completed)} remaining ·{' '}
+                {formatMinutes(
+                  plan.tasks
+                    .filter((t) => !state.completedTasks[t.id])
+                    .reduce((sum, t) => sum + t.plannedMinutes, 0)
+                )}{' '}
+                left
+              </span>
             </div>
+          </div>
 
-            <div className="h-2 w-full overflow-hidden rounded-full bg-beige/75">
+          {/* CALM SIMPLE PROGRESS BAR (extra stats tucked quietly under "More progress") */}
+          <div className="mt-5 rounded-xl border border-beige bg-sheet p-4 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span className="font-medium text-ink">
+                Today&apos;s progress: <strong className="font-mono text-sage-dark">{dayProgress.percent}%</strong>{' '}
+                <span className="text-xs font-normal text-ink-muted">
+                  ({dayProgress.completed} of {dayProgress.total} tasks completed)
+                </span>
+              </span>
+              <span className="font-mono text-[11px] text-ink-muted">{lastSavedLabel}</span>
+            </div>
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-beige/75">
               <div
                 className="h-full rounded-full bg-sage transition-all duration-300"
                 style={{ width: `${dayProgress.percent}%` }}
               />
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
-              <span>{lastSavedLabel}</span>
-              <span>Progress updates only after you confirm a task below.</span>
+
+            {/* Simple Diary Stats & Tiny 7-Day Weekly Strip */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-ink-soft">
+              <div className="flex flex-wrap items-center gap-3">
+                <span>
+                  Completed days: <strong className="font-mono text-ink">{completedDaysCount}/{TOTAL_PROGRAM_DAYS}</strong>
+                </span>
+                <span className="inline-flex items-center gap-1 text-[#8a5722]">
+                  <Flame className="h-3.5 w-3.5 text-[#d19044]" />
+                  <strong className="font-mono">{streak.currentStreak}d</strong> streak
+                </span>
+              </div>
+              <div className="flex items-center gap-1" aria-label={`Week ${plan.weekNumber} progress`}>
+                {streak.weeklyCalendar.map((wd) => (
+                  <button
+                    key={wd.date}
+                    type="button"
+                    onClick={() => handleTurnPage(wd.date)}
+                    title={`Day ${wd.dayNumber} (${wd.weekdayShort}): ${wd.percent}%`}
+                    aria-label={`Day ${wd.dayNumber} ${wd.weekdayShort} ${wd.percent}%`}
+                    className={`flex h-9 w-9 items-center justify-center rounded-full border font-mono text-xs transition sm:h-7 sm:w-7 sm:text-[10px] ${
+                      wd.qualified
+                        ? 'border-sage-dark bg-sage-dark text-white'
+                        : wd.completed > 0
+                          ? 'border-[#a7be9f] bg-[#dce7da] text-sage-dark'
+                          : 'border-beige bg-paper text-ink-muted'
+                    } ${wd.date === activeDate ? 'ring-2 ring-pastel-blue-ink ring-offset-1' : ''}`}
+                  >
+                    {wd.weekdayShort.slice(0, 1)}
+                  </button>
+                ))}
+              </div>
             </div>
+
+            <details className="pt-1">
+              <summary className="cursor-pointer text-[11.5px] font-medium text-ink-muted hover:text-sage-dark">
+                More progress (Week {plan.weekNumber} · Month {plan.monthIndex} · Streak · XP)
+              </summary>
+              <div className="mt-3 grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
+                <div className="rounded-lg border border-beige bg-paper/60 px-2 py-2">
+                  <div className="font-mono text-base font-semibold text-ink">{weekProgress.percent}%</div>
+                  <div className="text-[11px] text-ink-muted">Week {plan.weekNumber}</div>
+                </div>
+                <div className="rounded-lg border border-beige bg-paper/60 px-2 py-2">
+                  <div className="font-mono text-base font-semibold text-ink">{monthProgress.percent}%</div>
+                  <div className="text-[11px] text-ink-muted">Month {plan.monthIndex}</div>
+                </div>
+                <div className="rounded-lg border border-beige bg-paper/60 px-2 py-2">
+                  <div className="inline-flex items-center gap-1 font-mono text-base font-semibold text-[#8a5722]">
+                    <Flame className="h-3.5 w-3.5 text-[#d19044]" />
+                    {streak.currentStreak}d
+                  </div>
+                  <div className="text-[11px] text-ink-muted">Streak</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('analytics')}
+                  className="rounded-lg border border-sage/30 bg-sage-soft/70 px-2 py-2 transition hover:bg-sage-soft"
+                  title="Open full Analytics & Badges"
+                >
+                  <div className="inline-flex items-center gap-1 font-mono text-sm font-semibold text-sage-dark">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {rewards.totalXP} XP
+                  </div>
+                  <div className="inline-flex items-center gap-1 text-[10.5px] text-sage-dark">
+                    <Award className="h-3 w-3" />
+                    {rewards.earnedBadges.length} badges
+                  </div>
+                </button>
+              </div>
+              {prevPlan && (
+                <p className="mt-2 text-center font-mono text-[11px] text-ink-muted">
+                  {(() => {
+                    const prevPct = getDayProgress(prevPlan.date, state).percent;
+                    const diff = dayProgress.percent - prevPct;
+                    return `vs Day ${prevPlan.dayNumber}: ${diff >= 0 ? '+' : ''}${diff}% (${prevPct}% yesterday)`;
+                  })()}
+                </p>
+              )}
+
+              {/* Quiet manual study-time logger (feeds Analytics recordedMinutes honestly) */}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-beige bg-paper/70 px-3 py-2 text-xs">
+                <span className="font-medium text-ink-soft">
+                  Study time logged:{' '}
+                  <strong className="font-mono text-ink">{formatMinutes(recordedMinutes)}</strong>
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onAddRecordedMinutes(activeDate, -15)}
+                    disabled={recordedMinutes <= 0}
+                    aria-label="Subtract 15 study minutes"
+                    className="min-h-[38px] rounded-full border border-beige bg-sheet px-3 py-1 font-mono text-xs text-ink-soft transition hover:border-sage disabled:opacity-40 sm:min-h-[32px] sm:px-2.5 sm:py-0.5 sm:text-[11px]"
+                  >
+                    −15m
+                  </button>
+                  {[15, 30, 60].map((mins) => (
+                    <button
+                      key={mins}
+                      type="button"
+                      onClick={() => onAddRecordedMinutes(activeDate, mins)}
+                      aria-label={`Add ${mins} study minutes`}
+                      className="min-h-[38px] rounded-full border border-sage/35 bg-sage-soft px-3 py-1 font-mono text-xs font-medium text-sage-dark transition hover:bg-sage hover:text-white sm:min-h-[32px] sm:px-2.5 sm:py-0.5 sm:text-[11px]"
+                    >
+                      +{mins}m
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </details>
           </div>
         </header>
 
-        <div className="space-y-6 px-4 py-6 sm:px-8 sm:py-7">
-          {/* Quiet unfinished reminder from yesterday */}
-          {carryover && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#dfbe96] bg-[#fcf5ea] px-4 py-3 text-xs text-[#7a5221]">
-              <span>
-                You have <strong>{carryover.unfinishedTasks.length} unfinished task(s)</strong> from Day {carryover.prevDayNumber}.
-              </span>
-              <button
-                type="button"
-                onClick={() => handleTurnPage(carryover.prevDate)}
-                className="font-semibold underline underline-offset-4 hover:text-terracotta"
-              >
-                Open Day {carryover.prevDayNumber} →
-              </button>
-            </div>
+        <div className="space-y-6 px-4 py-6 sm:px-8 sm:py-7 md:pl-16">
+          {/* Gentle Missed-Day Recovery (never shames, never auto-completes, preserves 132-day schedule) */}
+          {recovery && recovery.activeUnfinished.length > 0 && (
+            <section
+              aria-label="Missed-day recovery"
+              className="sticky-note rounded-xl px-4 py-3.5 text-xs text-[#7a5221] space-y-2.5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="font-semibold text-[#6b461a]">
+                    Gentle Recovery · {recovery.activeUnfinished.length} unfinished task(s) from {recovery.missedDaysCount} recent day(s)
+                  </p>
+                  <p className="break-words leading-relaxed">{recovery.gentleMessage}</p>
+                </div>
+                <div className="flex flex-wrap gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleTurnPage(recovery.activeUnfinished[0].date)}
+                    className="min-h-[34px] rounded-full border border-[#cfa775] bg-white px-3 py-1 font-medium text-[#6b461a] transition hover:bg-[#faf1e1]"
+                  >
+                    Open Day {recovery.activeUnfinished[0].dayNumber}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const prevDeferred = entry?.deferredTasks ?? [];
+                      const addIds = recovery.activeUnfinished.map((i) => i.id);
+                      onUpdateDayEntry(activeDate, {
+                        deferredTasks: Array.from(new Set([...prevDeferred, ...addIds])),
+                      });
+                    }}
+                    className="min-h-[34px] rounded-full border border-[#dfbe96] bg-transparent px-3 py-1 font-medium text-[#7a5221] underline underline-offset-4 hover:text-terracotta"
+                  >
+                    Schedule for later
+                  </button>
+                </div>
+              </div>
+              {recovery.deferredCount > 0 && (
+                <p className="text-[11px] text-ink-muted">
+                  ({recovery.deferredCount} item(s) already scheduled for later — still uncompleted.)
+                </p>
+              )}
+            </section>
           )}
 
-          {/* 1. COMPACT DAILY STUDY INDEX */}
+          {/* DO THIS RIGHT NOW — Exact 7-Step Action Guide for Current Task */}
+          <section
+            aria-label="Current task step-by-step guide"
+            className="rounded-2xl border-2 border-sage/35 bg-[#f7faf5] p-4 sm:p-6 space-y-4 shadow-xs"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0 space-y-1">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-sage-soft px-2.5 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-sage-dark">
+                  {currentCardStatus === 'completed'
+                    ? `Task ${currentActionIdx + 1} of 6 · Done`
+                    : `Do This Now · Task ${currentActionIdx + 1} of 6`}
+                </span>
+                <h2 className="font-hand text-3xl font-bold leading-tight text-[#3d352e] sm:text-4xl">
+                  {currentActionCard.title}
+                </h2>
+                <p className="font-mono text-[11px] font-medium text-sage-dark">
+                  {currentActionCard.chapterLabel}
+                </p>
+              </div>
+              <span className="rounded-full border border-sage/30 bg-sheet px-3 py-1 font-mono text-xs font-semibold text-sage-dark">
+                {currentActionCard.plannedMinutes} min
+              </span>
+            </div>
+
+            {/* Textbook Chapter Topics Checklist */}
+            {currentActionCard.subject === 'python' && plan.subtopics.length > 0 && (
+              <div className="rounded-xl border border-beige bg-sheet px-4 py-3 text-xs space-y-1.5">
+                <p className="font-semibold text-ink">Today&apos;s topics:</p>
+                <ul className="grid gap-1 text-ink-soft sm:grid-cols-2">
+                  {plan.subtopics.map((topic) => (
+                    <li key={topic} className="flex items-start gap-1.5 break-words">
+                      <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-sage" />
+                      <span>{topic}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <ol className="space-y-2.5 text-sm leading-relaxed text-ink">
+              {[
+                { label: 'What am I learning?', text: currentActionCard.actionGuide.whatLearning },
+                { label: 'What do I need?', text: currentActionCard.actionGuide.whatNeed },
+                { label: 'Do this first', text: currentActionCard.actionGuide.doFirst },
+                { label: 'Do this next', text: currentActionCard.actionGuide.doNext },
+                { label: 'Try it yourself', text: currentActionCard.actionGuide.tryYourself },
+                { label: 'Check your result', text: currentActionCard.actionGuide.checkResult },
+              ].map((row, idx) => (
+                <li
+                  key={row.label}
+                  className="flex items-start gap-3 rounded-xl border border-beige/90 bg-sheet px-3.5 py-2.5"
+                >
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sage-soft font-mono text-xs font-semibold text-sage-dark">
+                    {idx + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <span className="block font-semibold text-ink">{row.label}</span>
+                    <span className="break-words text-ink-soft">
+                      <RichLine text={row.text} />
+                    </span>
+                  </div>
+                </li>
+              ))}
+              <li className="flex items-start gap-3 rounded-xl border border-sage/30 bg-sage-soft/55 px-3.5 py-2.5">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sage font-mono text-xs font-semibold text-white">
+                  7
+                </span>
+                <div className="min-w-0 flex-1">
+                  <span className="block font-semibold text-sage-dark">Finish today&apos;s task</span>
+                  <span className="text-xs text-ink-soft">
+                    Done checking your result? Click Mark Complete below to save your progress.
+                  </span>
+                </div>
+              </li>
+            </ol>
+
+            {/* Clear Action Buttons */}
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setFocusOpen(true)}
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-sage/40 bg-sheet px-4 py-2 text-xs font-semibold text-sage-dark transition hover:bg-sage-soft"
+              >
+                <Play className="h-3.5 w-3.5" />
+                <span>Start Timer</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => completeWholeCard(currentActionCard)}
+                disabled={currentCardStatus === 'completed'}
+                className={`inline-flex min-h-[46px] w-full items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-semibold transition sm:min-h-[42px] sm:w-auto sm:py-2 sm:text-xs ${
+                  currentCardStatus === 'completed'
+                    ? 'border border-sage/40 bg-sage-soft text-sage-dark cursor-default'
+                    : 'bg-sage-dark text-white hover:bg-sage'
+                }`}
+              >
+                <Check className="h-4 w-4" />
+                <span>
+                  {currentCardStatus === 'completed'
+                    ? 'Completed'
+                    : currentActionCard.actionGuide.finishLabel}
+                </span>
+              </button>
+
+              {currentNextCard && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenSubject(currentNextCard.subject);
+                    setRevealFix(false);
+                  }}
+                  className="inline-flex min-h-[42px] items-center gap-1 rounded-full border border-beige-strong bg-sheet px-4 py-2 text-xs font-medium text-ink transition hover:border-sage hover:text-sage-dark"
+                >
+                  <span>Next Task</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              )}
+
+              {currentActionCard.learnLinks[0] && (
+                <a
+                  href={currentActionCard.learnLinks[0].url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-[40px] items-center gap-1 text-xs font-medium text-sage-dark underline underline-offset-4 hover:text-sage sm:ml-auto sm:min-h-[38px]"
+                >
+                  <span>Open Free Lesson</span>
+                  <ExternalLink className="h-3 w-3 shrink-0" />
+                </a>
+              )}
+            </div>
+
+            <details className="pt-1">
+              <summary className="cursor-pointer text-xs font-medium text-ink-muted hover:text-sage-dark">
+                Need extra code, hints, or explanations? Open full guide below ↓
+              </summary>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => jumpToSubject(currentActionCard.subject)}
+                  className="rounded-full border border-beige bg-sheet px-3 py-1 text-xs font-medium text-ink hover:border-sage"
+                >
+                  Open full {currentActionCard.title} notes &amp; starter code
+                </button>
+              </div>
+            </details>
+          </section>
+
+          {/* 1. COMPACT DAILY STUDY INDEX — calm 3-column list */}
           <section
             aria-label="Today's Study Index"
             className="rounded-2xl border border-beige bg-sheet p-4 sm:p-5 space-y-3"
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="font-hand text-3xl font-bold text-[#2c3b2e]">
-                Today&apos;s Study Index
+              <h2 className="font-hand text-3xl font-bold text-[#3d352e]">
+                What I Need to Learn Today
               </h2>
               <span className="font-mono text-[11px] text-ink-muted">
-                Tap any subject row to jump straight to its lesson
+                Tap any lesson to open it
               </span>
             </div>
 
@@ -511,26 +843,23 @@ export function DailyJournalView({
                     key={card.subject}
                     type="button"
                     onClick={() => jumpToSubject(card.subject)}
-                    className="grid w-full gap-1.5 px-3.5 py-3 text-left transition hover:bg-[#f4f8f3] sm:grid-cols-[minmax(0,1.25fr)_minmax(0,1.5fr)_minmax(0,1.15fr)_auto] sm:items-start sm:gap-3"
+                    className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left transition hover:bg-[#eef2e8]"
                   >
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-ink">{card.title}</p>
-                      <p className="font-mono text-[11px] text-sage-dark">{card.chapterLabel}</p>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <p className="text-sm font-semibold text-ink">
+                        {card.title}{' '}
+                        <span className="font-mono text-[11px] font-normal text-sage-dark">
+                          · {card.chapterLabel}
+                        </span>
+                      </p>
+                      <p className="truncate text-xs text-ink-soft">{card.topic}</p>
                     </div>
-                    <div className="min-w-0 space-y-0.5 text-xs">
-                      <p className="break-words font-medium text-ink">{card.topic}</p>
-                      <p className="line-clamp-2 break-words text-ink-soft">{card.objective}</p>
-                    </div>
-                    <p className="min-w-0 line-clamp-2 break-words text-xs text-ink-muted">
-                      <strong className="font-medium text-ink-soft">Expected:</strong>{' '}
-                      {card.expectedResult}
-                    </p>
-                    <div className="flex items-center gap-2 sm:flex-col sm:items-end sm:gap-1">
+                    <div className="flex shrink-0 items-center gap-2">
                       <span className="rounded-full bg-paper-deep px-2 py-0.5 font-mono text-[10.5px] text-ink-soft">
                         {card.plannedMinutes} min
                       </span>
                       <span
-                        className={`text-[10.5px] font-medium ${
+                        className={`text-[11px] font-medium ${
                           status === 'completed'
                             ? 'text-sage-dark'
                             : status === 'partial'
@@ -554,8 +883,8 @@ export function DailyJournalView({
           {/* 2. ALL 6 SUBJECTS — UNIFIED STEP-BY-STEP LIST */}
           <section className="space-y-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="font-hand text-3xl font-bold text-[#2c3b2e] sm:text-4xl">
-                Today&apos;s 6 Tasks
+              <h2 className="font-hand text-3xl font-bold text-[#3d352e] sm:text-4xl">
+                Today&apos;s 6 Lessons
               </h2>
               {nextStepGlobal ? (
                 <button
@@ -585,7 +914,7 @@ export function DailyJournalView({
                       isOpen
                         ? `${card.accentBorder} ${card.accentBg}`
                         : status === 'completed'
-                          ? 'border-sage/35 bg-[#f4f8f3]/75'
+                          ? 'border-sage/35 bg-[#eef2e8]/75'
                           : 'border-beige bg-sheet'
                     }`}
                   >
@@ -633,17 +962,44 @@ export function DailyJournalView({
                         className={`inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition ${
                           isOpen
                             ? 'border border-beige-strong bg-sheet text-ink'
-                            : 'bg-sage text-white hover:bg-sage-dark'
+                            : 'bg-sage-dark text-white hover:bg-sage'
                         }`}
                       >
                         {!isOpen && <Play className="h-3.5 w-3.5" />}
-                        <span>{isOpen ? 'Hide guide' : status === 'completed' ? 'Review' : 'Start'}</span>
+                        <span>{isOpen ? 'Hide' : status === 'completed' ? 'Review' : 'Learn This'}</span>
                       </button>
                     </div>
 
                     {/* Expanded Teacher Guide + Confirmation */}
                     {isOpen && (
                       <div className="space-y-4 border-t border-black/10 px-4 py-5 text-[15px] leading-relaxed text-ink sm:px-5">
+                        {/* 6-Stage Guided Learning Journey */}
+                        <div
+                          className="flex flex-wrap gap-1.5"
+                          aria-label="Guided learning stages"
+                        >
+                          {getSubjectJourneyStages(
+                            card,
+                            entry,
+                            state.completedTasks,
+                            activeDate
+                          ).map((st, sIdx) => (
+                            <span
+                              key={st.id}
+                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${
+                                st.done
+                                  ? 'border-sage-dark bg-sage-dark text-white'
+                                  : 'border-beige bg-white/80 text-ink-muted'
+                              }`}
+                            >
+                              {st.done && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
+                              <span>
+                                {sIdx + 1}. {st.label}
+                              </span>
+                            </span>
+                          ))}
+                        </div>
+
                         {/* 1. Time Breakdown */}
                         {card.timeBreakdown.trim() && (
                           <p className="rounded-lg border border-black/10 bg-white/70 px-3 py-1.5 font-mono text-[11px] text-ink-soft">
@@ -659,26 +1015,34 @@ export function DailyJournalView({
                           </p>
                         )}
 
-                        {/* A. LEARN THE THEORY */}
-                        <div className="space-y-2 rounded-xl border border-sage/20 bg-white/65 p-3.5">
-                          <span className="inline-block rounded-full bg-pastel-blue px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-pastel-blue-ink">
-                            A · Learn the Theory
-                          </span>
+                        {/* TODAY'S GOAL · WHY THIS MATTERS · LET'S LEARN */}
+                        <div className="space-y-2.5 rounded-xl border border-sage/20 bg-white/75 p-4">
+                          <h4 className="font-hand text-2xl font-bold leading-none text-[#3d352e]">
+                            Today&apos;s Goal
+                          </h4>
                           <p className="font-mono text-[11px] text-sage-dark">{card.chapterLabel}</p>
-                          <p className="break-words text-ink-soft">
-                            <strong className="text-ink">What you will learn:</strong>{' '}
+                          <p className="break-words text-sm text-ink-soft">
                             <RichLine text={card.whatLearn} />
                           </p>
-                          <p className="break-words text-sm text-ink-soft">
-                            <strong className="text-sage-dark">Why it matters:</strong>{' '}
-                            <RichLine text={card.whyLearn} />
+
+                          <div className="sticky-note rounded-lg px-3 py-2 text-xs text-[#5d4a33]">
+                            <strong className="font-hand text-lg font-semibold leading-none text-[#6e5232]">
+                              Why This Matters
+                            </strong>
+                            <p className="mt-1 break-words leading-relaxed">
+                              <RichLine text={card.whyLearn} />
+                            </p>
+                          </div>
+
+                          <p className="pt-1 font-hand text-2xl font-bold leading-none text-pastel-blue-ink">
+                            Let&apos;s Learn
                           </p>
 
-                          {/* 3. Simple Theory Paragraphs (collapsible) */}
+                          {/* Simple Theory Paragraphs (collapsible) */}
                           {card.subject === 'python' && lesson.theoryParagraphs.length > 0 && (
-                            <details className="rounded-lg border border-[#c5d7e3] bg-pastel-blue/25 px-3 py-2">
+                            <details className="sticky-note-blue rounded-lg px-3 py-2">
                               <summary className="cursor-pointer text-xs font-semibold text-pastel-blue-ink">
-                                Read simple theory explanation ({lesson.theoryParagraphs.length} short notes)
+                                Read simple explanation ({lesson.theoryParagraphs.length} short notes)
                               </summary>
                               <div className="mt-2 space-y-2 text-sm text-ink-soft">
                                 {lesson.theoryParagraphs.map((para, idx) => (
@@ -690,11 +1054,11 @@ export function DailyJournalView({
                             </details>
                           )}
 
-                          {/* 4. Decoded Technical Terms (collapsible) */}
+                          {/* Decoded Technical Terms (collapsible) */}
                           {card.subject === 'python' && lesson.decodedTerms.length > 0 && (
                             <details className="rounded-lg border border-beige bg-sheet px-3 py-2">
                               <summary className="cursor-pointer text-xs font-semibold text-ink">
-                                New technical words explained simply ({lesson.decodedTerms.length})
+                                Words explained simply ({lesson.decodedTerms.length})
                               </summary>
                               <ul className="mt-2 space-y-2 text-xs text-ink-soft">
                                 {lesson.decodedTerms.map((term) => (
@@ -711,11 +1075,11 @@ export function DailyJournalView({
                           )}
                         </div>
 
-                        {/* Learn & Practise Links (with explicit costNote & time) */}
+                        {/* FREE LEARN & PRACTICE LINKS */}
                         <div className="grid gap-3 rounded-xl border border-black/10 bg-white/80 p-3.5 sm:grid-cols-2">
                           <div className="space-y-1.5 text-sm">
                             <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-sage-dark">
-                              Where to Learn
+                              Where to Learn (Free)
                             </p>
                             {card.learnLinks.map((l) => (
                               <div key={l.url + l.title} className="space-y-0.5">
@@ -763,11 +1127,11 @@ export function DailyJournalView({
                           </div>
                         </div>
 
-                        {/* B. NOTEBOOK WORK (collapsible, all 6 subjects) */}
+                        {/* WRITE MY NOTES — Notebook Work (collapsible, all 6 subjects) */}
                         {card.notebookWork.trim() && (
-                          <details className="rounded-xl border border-beige bg-[#fdfaf2] p-3.5">
-                            <summary className="cursor-pointer font-mono text-[11px] font-semibold uppercase tracking-wider text-[#6c5a46]">
-                              B · Notebook Work (what to write down)
+                          <details className="sticky-note rounded-xl p-3.5">
+                            <summary className="cursor-pointer font-hand text-xl font-bold text-[#6c5a46]">
+                              Write My Notes (Notebook)
                             </summary>
                             <p className="mt-2 break-words text-sm text-ink-soft">
                               <RichLine text={card.notebookWork} />
@@ -775,37 +1139,48 @@ export function DailyJournalView({
                           </details>
                         )}
 
-                        {/* C. PRACTICAL WORK */}
-                        <div className="space-y-3 rounded-xl border border-[#dfd0bc] bg-[#fffaf2] p-3.5">
-                          <span className="inline-block rounded-full bg-[#faf1e1] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#8a5722]">
-                            C · Practical Work
-                          </span>
+                        {/* DO IT STEP BY STEP · NOW PRACTISE · TODAY'S HOMEWORK */}
+                        <div className="space-y-3 rounded-xl border border-[#dfd0bc] bg-[#fffaf2] p-4">
+                          <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <h4 className="font-hand text-2xl font-bold leading-none text-[#7a5221]">
+                              Do It Step by Step
+                            </h4>
+                            <span className="font-mono text-[10.5px] text-ink-muted">
+                              {card.plannedMinutes} min total
+                            </span>
+                          </div>
 
                           {/* Numbered Steps */}
                           <div>
-                            <p className="font-semibold text-ink">Step-by-step instructions:</p>
-                            <ol className="mt-1.5 list-decimal space-y-1 pl-5 text-sm text-ink-soft">
+                            <ol className="list-decimal space-y-1.5 pl-5 text-sm text-ink-soft">
                               {card.steps.map((s, i) => (
                                 <li key={i} className="break-words"><RichLine text={s} /></li>
                               ))}
                             </ol>
                           </div>
 
-                          {/* 5. Independent Homework / Practice Line */}
-                          {card.createOrPractise.trim() && (
-                            <p className="break-words rounded-lg border border-beige bg-white/90 px-3 py-2 text-xs text-ink-soft">
-                              <strong className="text-ink">Homework &amp; practice:</strong>{' '}
-                              <RichLine text={card.createOrPractise} />
-                            </p>
-                          )}
+                          <hr className="notebook-divider" />
 
-                        {/* 7 & 8. Independent Challenge & How to Test Independently */}
+                          {/* NOW PRACTISE + TODAY'S HOMEWORK */}
+                          <div className="space-y-2">
+                            <p className="font-hand text-2xl font-bold leading-none text-[#8a5722]">
+                              Now Practise &amp; Today&apos;s Homework
+                            </p>
+                            {card.createOrPractise.trim() && (
+                              <p className="break-words rounded-lg border border-beige bg-white/90 px-3 py-2 text-xs text-ink-soft">
+                                <strong className="text-ink">Today&apos;s Homework:</strong>{' '}
+                                <RichLine text={card.createOrPractise} />
+                              </p>
+                            )}
+                          </div>
+
+                          {/* OPTIONAL TRY IT YOURSELF CHALLENGE */}
                           {card.subject === 'python' &&
                             (lesson.independentChallenge.trim() ||
                               lesson.howToTestIndependently.trim()) && (
                               <details className="rounded-lg border border-[#dfd0bc] bg-white/90 px-3 py-2">
                                 <summary className="cursor-pointer text-xs font-semibold text-[#7a5b39]">
-                                  Independent challenge &amp; self-verification
+                                  Try It Yourself (optional challenge)
                                 </summary>
                                 <div className="mt-2 space-y-1.5 text-xs text-ink-soft">
                                   {lesson.independentChallenge.trim() && (
@@ -928,7 +1303,7 @@ export function DailyJournalView({
                                 <strong className="text-ink">Grammar exercise:</strong>{' '}
                                 {card.englishDetail.grammarExercise}
                               </p>
-                              <details className="rounded border border-sage/30 bg-[#f4f8f3] px-2.5 py-1.5 text-xs">
+                              <details className="rounded border border-sage/30 bg-[#eef2e8] px-2.5 py-1.5 text-xs">
                                 <summary className="cursor-pointer font-semibold text-sage-dark">
                                   Sample grammar answer
                                 </summary>
@@ -980,9 +1355,9 @@ export function DailyJournalView({
                                             onClick={() => setEnglishRubricScore(crit.key, n)}
                                             aria-label={`${crit.label} score ${n}`}
                                             aria-pressed={selected === n}
-                                            className={`h-6 w-6 rounded-full border font-mono text-[11px] font-medium transition ${
+                                            className={`h-9 w-9 rounded-full border font-mono text-xs font-medium transition sm:h-7 sm:w-7 sm:text-[11px] ${
                                               selected === n
-                                                ? 'border-sage bg-sage text-white'
+                                                ? 'border-sage-dark bg-sage-dark text-white'
                                                 : 'border-beige bg-white text-ink-soft hover:border-sage/50'
                                             }`}
                                           >
@@ -1004,15 +1379,18 @@ export function DailyJournalView({
                           </div>
                         )}
 
-                        {/* D. PRACTICE QUESTIONS (all 6 subjects; hints/answers/retry on curated 3 Q&As) */}
-                        <div className="space-y-2.5 rounded-xl border border-sage/25 bg-white/80 p-3.5 text-sm">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="inline-block rounded-full bg-sage-soft px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-sage-dark">
-                              D · Practice Questions (
+                        {/* QUICK TEST (all 6 subjects; hints/answers/retry on curated 3 Q&As) */}
+                        <div className="space-y-2.5 rounded-xl border border-sage/25 bg-white/80 p-4 text-sm">
+                          <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <h4 className="font-hand text-2xl font-bold leading-none text-sage-dark">
+                              Quick Test (
                               {card.detailedQuestions && card.detailedQuestions.length > 0
                                 ? card.detailedQuestions.length
                                 : card.practiceQuestions.length}
                               )
+                            </h4>
+                            <span className="text-[11px] text-ink-muted">
+                              Try answering first!
                             </span>
                           </div>
                           {card.detailedQuestions && card.detailedQuestions.length > 0 ? (
@@ -1040,9 +1418,9 @@ export function DailyJournalView({
                                           <RichLine text={qa.hint} />
                                         </p>
                                       </details>
-                                      <details className="rounded border border-sage/30 bg-[#f4f8f3] px-2.5 py-1.5 text-xs">
+                                      <details className="rounded border border-sage/30 bg-[#eef2e8] px-2.5 py-1.5 text-xs">
                                         <summary className="cursor-pointer font-semibold text-sage-dark">
-                                          Expected answer &amp; how to verify
+                                          Check My Answer
                                         </summary>
                                         <div className="mt-1 space-y-1 text-ink-soft">
                                           <p className="break-words">
@@ -1109,7 +1487,7 @@ export function DailyJournalView({
 
                         {/* E. DAILY REVISION (spaced -3/-7/-14d queue on Revision card) */}
                         {card.dailyRevision.trim() && (
-                          <div className="space-y-2.5 rounded-xl border border-olive/30 bg-[#f4f5ef] p-3.5 text-xs text-[#4e553b]">
+                          <div className="space-y-2.5 rounded-xl border border-olive/30 bg-[#eef2e8] p-3.5 text-xs text-[#546646]">
                             <span className="inline-block rounded-full bg-white/80 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#4e553b]">
                               E · Daily Revision
                             </span>
@@ -1145,7 +1523,7 @@ export function DailyJournalView({
                                                     done: !st?.done,
                                                   })
                                                 }
-                                                className="h-4 w-4 accent-[#586f58]"
+                                                className="h-4 w-4 accent-[#71865f]"
                                               />
                                               <span>
                                                 {item.label} · Day {item.sourceDayNumber} ({formatShortDate(item.sourceDate)})
@@ -1178,9 +1556,9 @@ export function DailyJournalView({
                                                 <RichLine text={item.sourceQuestion.hint} />
                                               </p>
                                             </details>
-                                            <details className="rounded border border-sage/30 bg-[#f4f8f3] px-2 py-1 text-[11.5px]">
+                                            <details className="rounded border border-sage/30 bg-[#eef2e8] px-2 py-1 text-[11.5px]">
                                               <summary className="cursor-pointer font-semibold text-sage-dark">
-                                                Expected answer &amp; verify
+                                                Check My Answer
                                               </summary>
                                               <p className="mt-0.5 break-words text-ink-soft">
                                                 <strong className="text-ink">Answer:</strong>{' '}
@@ -1248,11 +1626,11 @@ export function DailyJournalView({
                                       onClick={() => setTaskConfirmation(task.id, 'completed')}
                                       className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
                                         conf === 'completed'
-                                          ? 'border-sage bg-sage text-white'
+                                          ? 'border-sage-dark bg-sage-dark text-white'
                                           : 'border-beige bg-paper text-ink-soft hover:border-sage'
                                       }`}
                                     >
-                                      Completed
+                                      Mark Complete
                                     </button>
                                     <button
                                       type="button"
@@ -1288,7 +1666,7 @@ export function DailyJournalView({
                               type="checkbox"
                               checked={Boolean(entry?.outputConfirmed?.[card.subject])}
                               onChange={() => toggleOutputConfirmed(card.subject)}
-                              className="mt-0.5 h-4 w-4 shrink-0 accent-[#586f58]"
+                              className="mt-0.5 h-4 w-4 shrink-0 accent-[#71865f]"
                             />
                             <span>
                               Expected output was created and checked on my computer.
@@ -1348,7 +1726,7 @@ export function DailyJournalView({
                                           <span
                                             className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border ${
                                               checked
-                                                ? 'border-sage bg-sage text-white'
+                                                ? 'border-sage-dark bg-sage-dark text-white'
                                                 : 'border-beige-strong bg-white'
                                             }`}
                                           >
@@ -1382,7 +1760,7 @@ export function DailyJournalView({
                                           onClick={() => toggleMasteryFlag(card.subject, item.key)}
                                           className={`flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2 py-1 text-left text-[11px] font-medium transition ${
                                             checked
-                                              ? 'border-olive bg-[#f4f5ef] text-[#4e553b]'
+                                              ? 'border-olive bg-[#eef2e8] text-[#546646]'
                                               : 'border-beige/90 bg-white/80 text-ink-muted hover:border-sage/40'
                                           }`}
                                         >
@@ -1419,10 +1797,10 @@ export function DailyJournalView({
                                         key={opt.value}
                                         type="button"
                                         onClick={() => setTeacherCheckIn(card.subject, opt.value)}
-                                        className={`min-h-[32px] rounded-full border px-3 py-1 text-xs font-medium transition ${
+                                        className={`min-h-[40px] rounded-full border px-3.5 py-1.5 text-xs font-medium transition sm:min-h-[32px] sm:px-3 sm:py-1 ${
                                           checkIn === opt.value
                                             ? opt.value === 'understood'
-                                              ? 'border-sage bg-sage text-white'
+                                              ? 'border-sage-dark bg-sage-dark text-white'
                                               : 'border-[#d4a76a] bg-[#faf1e1] text-[#8a5722]'
                                             : 'border-beige bg-white text-ink-soft hover:border-sage/45'
                                         }`}
@@ -1455,9 +1833,9 @@ export function DailyJournalView({
                                     setOpenSubject(nextCard.subject);
                                     setRevealFix(false);
                                   }}
-                                  className="inline-flex items-center gap-1 font-semibold text-sage-dark underline underline-offset-4"
+                                  className="inline-flex items-center gap-1 rounded-full bg-sage-dark px-3.5 py-1.5 font-semibold text-white transition hover:bg-sage"
                                 >
-                                  <span>Open {nextCard.title}</span>
+                                  <span>Next Lesson</span>
                                   <ArrowRight className="h-3.5 w-3.5" />
                                 </button>
                               </>
@@ -1476,11 +1854,12 @@ export function DailyJournalView({
             </div>
           </section>
 
-          {/* SIMPLE DAILY NOTES */}
-          <section className="grid gap-4 border-t border-beige pt-6 sm:grid-cols-2">
+          {/* WRITE MY NOTES */}
+          <hr className="notebook-divider" />
+          <section className="grid gap-4 sm:grid-cols-2">
             <label className="block min-w-0">
               <span className="font-hand text-2xl font-semibold text-sage-dark">
-                My notes from today
+                Write My Notes
               </span>
               <textarea
                 rows={3}
@@ -1505,9 +1884,9 @@ export function DailyJournalView({
           </section>
 
           {/* 3. SINGLE END-OF-DAY SUMMARY */}
-          <section className="rounded-xl border border-sage/35 bg-[#f4f8f3] p-5 space-y-3">
+          <section className="rounded-xl border border-sage/35 bg-[#eef2e8] p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-hand text-3xl font-bold text-[#2c3b2e]">
+              <h2 className="font-hand text-3xl font-bold text-[#3d352e]">
                 End of Day Summary
               </h2>
               <span className="font-mono text-xs font-semibold text-sage-dark">
@@ -1581,8 +1960,8 @@ export function DailyJournalView({
               )}
               {nextPlan && nextCards ? (
                 <div className="space-y-2 rounded-xl border border-sage/25 bg-sheet p-3.5">
-                  <p className="text-xs font-semibold text-sage-dark">
-                    Tomorrow — Day {nextPlan.dayNumber} ({formatShortDate(nextPlan.date)}) · All 6 Subjects
+                  <p className="font-hand text-2xl font-bold leading-none text-sage-dark">
+                    Tomorrow — Day {nextPlan.dayNumber} ({formatShortDate(nextPlan.date)})
                   </p>
                   <ul className="divide-y divide-beige text-xs">
                     {nextCards.map((nc, idx) => {
@@ -1608,7 +1987,7 @@ export function DailyJournalView({
                 </div>
               ) : (
                 <p className="font-medium text-sage-dark">
-                  Day 132 complete — congratulations on finishing The Level Up Journal 2027!
+                  Day 132 complete — congratulations on finishing The Discipline Diary – 2027!
                 </p>
               )}
             </div>
@@ -1621,7 +2000,7 @@ export function DailyJournalView({
                 className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition ${
                   entry?.mentorReportConfirmed
                     ? 'border border-sage/40 bg-sheet text-sage-dark cursor-default'
-                    : 'bg-sage text-white hover:bg-sage-dark'
+                    : 'bg-sage-dark text-white hover:bg-sage'
                 }`}
               >
                 <Check className="h-3.5 w-3.5" />
@@ -1636,7 +2015,7 @@ export function DailyJournalView({
         </div>
 
         {/* SIMPLE FOOTER NAVIGATION */}
-        <footer className="flex flex-wrap items-center justify-between gap-2 rounded-b-xl border-t border-beige bg-[#faf6ee] px-4 py-4 sm:px-8">
+        <footer className="flex flex-wrap items-center justify-between gap-2 rounded-b-xl border-t border-beige bg-[#f5f0e6] px-4 py-4 sm:px-8 md:pl-16">
           <button
             type="button"
             disabled={!canGoPrev}
@@ -1666,6 +2045,26 @@ export function DailyJournalView({
           </button>
         </footer>
       </article>
+
+      <FocusModeModal
+        isOpen={focusOpen}
+        dayNumber={plan.dayNumber}
+        cards={subjectCards}
+        completedTasks={state.completedTasks}
+        activeDate={activeDate}
+        onClose={() => setFocusOpen(false)}
+        onCompleteCard={(card) => {
+          const nextConfirmations: Record<string, TaskConfirmation> = {
+            ...(entry?.taskConfirmations ?? {}),
+          };
+          for (const suf of card.taskSuffixes) {
+            const taskId = `${activeDate}:${suf}`;
+            nextConfirmations[taskId] = 'completed';
+            if (!state.completedTasks[taskId]) onToggleTask(taskId);
+          }
+          onUpdateDayEntry(activeDate, { taskConfirmations: nextConfirmations });
+        }}
+      />
 
       {rewardToast && (
         <div

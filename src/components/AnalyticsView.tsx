@@ -33,6 +33,10 @@ import {
   PROGRAM_START_DATE,
 } from '../data/dates';
 import {
+  getMasteryVerificationBreakdown,
+  getWeeklyLearningReview,
+} from '../lib/mentor';
+import {
   getAllTimeAnalytics,
   getDailyAnalytics,
   getMonthlyAnalytics,
@@ -79,6 +83,11 @@ export function AnalyticsView({
   const monthly = useMemo(() => getMonthlyAnalytics(state, viewMonth), [state, viewMonth]);
   const allTime = useMemo(() => getAllTimeAnalytics(state, activeDate), [state, activeDate]);
   const rewards = useMemo(() => computeRewardsSummary(state, activeDate), [state, activeDate]);
+  const verification = useMemo(() => getMasteryVerificationBreakdown(state), [state]);
+  const weeklyReview = useMemo(
+    () => getWeeklyLearningReview(state, viewWeek),
+    [state, viewWeek]
+  );
 
   const openDiaryAt = (date: string) => {
     onSelectDate(date);
@@ -227,7 +236,7 @@ export function AnalyticsView({
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={daily.bySubject} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e8dfd0" vertical={false} />
-                    <XAxis dataKey="name" tick={{ fill: '#564c40', fontSize: 12 }} axisLine={{ stroke: '#ded3bf' }} tickLine={false} />
+                    <XAxis dataKey="name" tick={{ fill: '#554B43', fontSize: 12 }} axisLine={{ stroke: '#E8DDCB' }} tickLine={false} />
                     <YAxis allowDecimals={false} domain={[0, (max: number) => Math.max(2, max)]} tick={{ fill: '#847665', fontSize: 11 }} axisLine={false} tickLine={false} />
                     <Tooltip
                       contentStyle={TOOLTIP_STYLE}
@@ -403,14 +412,14 @@ export function AnalyticsView({
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={weekly.dailyBars} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e8dfd0" vertical={false} />
-                    <XAxis dataKey="day" tick={{ fill: '#564c40', fontSize: 12 }} axisLine={{ stroke: '#ded3bf' }} tickLine={false} />
+                    <XAxis dataKey="day" tick={{ fill: '#554B43', fontSize: 12 }} axisLine={{ stroke: '#E8DDCB' }} tickLine={false} />
                     <YAxis allowDecimals={false} domain={[0, (max: number) => Math.max(8, max)]} tick={{ fill: '#847665', fontSize: 11 }} axisLine={false} tickLine={false} />
                     <Tooltip
                       contentStyle={TOOLTIP_STYLE}
                       formatter={(val, _name, item) => [`${val ?? 0} / ${item.payload.total} tasks`, 'Completed']}
                       labelFormatter={(_l, payload) => payload?.[0]?.payload?.label ?? ''}
                     />
-                    <Bar dataKey="completed" fill="#586f58" radius={[6, 6, 0, 0]} maxBarSize={42} />
+                    <Bar dataKey="completed" fill="#71865F" radius={[6, 6, 0, 0]} maxBarSize={42} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -428,7 +437,7 @@ export function AnalyticsView({
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={weekly.subjects} layout="vertical" margin={{ top: 4, right: 20, left: 10, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e8dfd0" horizontal={false} />
-                    <XAxis type="number" domain={[0, 100]} tick={{ fill: '#847665', fontSize: 11 }} tickFormatter={(v) => `${v}%`} axisLine={{ stroke: '#ded3bf' }} tickLine={false} />
+                    <XAxis type="number" domain={[0, 100]} tick={{ fill: '#6E665E', fontSize: 11 }} tickFormatter={(v) => `${v}%`} axisLine={{ stroke: '#E8DDCB' }} tickLine={false} />
                     <YAxis type="category" dataKey="name" width={62} tick={{ fill: '#2a241d', fontSize: 12 }} axisLine={false} tickLine={false} />
                     <Tooltip
                       contentStyle={TOOLTIP_STYLE}
@@ -493,6 +502,76 @@ export function AnalyticsView({
                 )}
               </div>
             </div>
+
+            {/* Honest Weekly Learning Review */}
+            <section className="rounded-xl border border-sage/30 bg-[#eef2e8] p-5 space-y-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="font-hand text-3xl font-bold text-[#3d352e]">
+                  Week {weeklyReview.weekNumber} Learning Review
+                </h2>
+                <span className="font-mono text-[11px] text-sage-dark">
+                  {weeklyReview.completedSummary}
+                </span>
+              </div>
+              <div className="grid gap-3 text-xs sm:grid-cols-2">
+                <div className="rounded-lg border border-beige bg-sheet p-3 space-y-1">
+                  <p className="font-semibold text-ink">What I learned</p>
+                  {weeklyReview.learned.length === 0 ? (
+                    <p className="text-ink-muted">No lessons confirmed yet this week.</p>
+                  ) : (
+                    <ul className="list-disc space-y-0.5 pl-4 text-ink-soft">
+                      {weeklyReview.learned.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div className="rounded-lg border border-beige bg-sheet p-3 space-y-1">
+                  <p className="font-semibold text-ink">What I practised</p>
+                  {weeklyReview.practised.length === 0 ? (
+                    <p className="text-ink-muted">No DSA, English, or Blender practice logged yet.</p>
+                  ) : (
+                    <ul className="list-disc space-y-0.5 pl-4 text-ink-soft">
+                      {weeklyReview.practised.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div className="rounded-lg border border-beige bg-sheet p-3 space-y-1">
+                  <p className="font-semibold text-ink">What I built</p>
+                  {weeklyReview.built.length === 0 ? (
+                    <p className="text-ink-muted">No project slices or outputs logged yet.</p>
+                  ) : (
+                    <ul className="list-disc space-y-0.5 pl-4 text-ink-soft">
+                      {weeklyReview.built.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div className="rounded-lg border border-beige bg-sheet p-3 space-y-1">
+                  <p className="font-semibold text-terracotta">Mistakes &amp; Needs Revision</p>
+                  {weeklyReview.mistakes.length === 0 && weeklyReview.needsRevision.length === 0 ? (
+                    <p className="text-ink-muted">No mistakes or revision flags logged this week.</p>
+                  ) : (
+                    <ul className="list-disc space-y-0.5 pl-4 text-ink-soft">
+                      {[...weeklyReview.mistakes, ...weeklyReview.needsRevision].slice(0, 6).map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+              <div className="rounded-lg border border-sage/25 bg-white/80 p-3 text-xs">
+                <p className="font-semibold text-sage-dark">What to improve next week</p>
+                <ol className="mt-1 list-decimal space-y-0.5 pl-4 text-ink-soft">
+                  {weeklyReview.nextWeekFocus.map((f) => (
+                    <li key={f}>{f}</li>
+                  ))}
+                </ol>
+              </div>
+            </section>
           </div>
         )}
 
@@ -589,7 +668,7 @@ export function AnalyticsView({
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={monthly.weeklyLine} margin={{ top: 10, right: 16, left: -12, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e8dfd0" vertical={false} />
-                    <XAxis dataKey="week" tick={{ fill: '#564c40', fontSize: 12 }} axisLine={{ stroke: '#ded3bf' }} tickLine={false} />
+                    <XAxis dataKey="week" tick={{ fill: '#554B43', fontSize: 12 }} axisLine={{ stroke: '#E8DDCB' }} tickLine={false} />
                     <YAxis domain={[0, 100]} tick={{ fill: '#847665', fontSize: 11 }} tickFormatter={(v) => `${v}%`} axisLine={false} tickLine={false} />
                     <Tooltip
                       contentStyle={TOOLTIP_STYLE}
@@ -598,9 +677,9 @@ export function AnalyticsView({
                     <Line
                       type="monotone"
                       dataKey="percent"
-                      stroke="#586f58"
+                      stroke="#71865F"
                       strokeWidth={3}
-                      dot={{ r: 5, fill: '#586f58', stroke: '#fdfaf2', strokeWidth: 2 }}
+                      dot={{ r: 5, fill: '#71865F', stroke: '#FFFCF5', strokeWidth: 2 }}
                       activeDot={{ r: 7 }}
                     />
                   </LineChart>
@@ -615,7 +694,7 @@ export function AnalyticsView({
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={monthly.subjects} layout="vertical" margin={{ top: 4, right: 20, left: 10, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e8dfd0" horizontal={false} />
-                    <XAxis type="number" domain={[0, 100]} tick={{ fill: '#847665', fontSize: 11 }} tickFormatter={(v) => `${v}%`} axisLine={{ stroke: '#ded3bf' }} tickLine={false} />
+                    <XAxis type="number" domain={[0, 100]} tick={{ fill: '#6E665E', fontSize: 11 }} tickFormatter={(v) => `${v}%`} axisLine={{ stroke: '#E8DDCB' }} tickLine={false} />
                     <YAxis type="category" dataKey="name" width={62} tick={{ fill: '#2a241d', fontSize: 12 }} axisLine={false} tickLine={false} />
                     <Tooltip
                       contentStyle={TOOLTIP_STYLE}
@@ -720,6 +799,53 @@ export function AnalyticsView({
               </div>
             </div>
 
+            {/* 5-Tier Honest Verification Breakdown */}
+            <div className="rounded-xl border border-sage/30 bg-[#eef2e8] p-5 space-y-3">
+              <div>
+                <h2 className="font-serif text-xl text-ink">
+                  Verified Mastery vs Checkbox Completion
+                </h2>
+                <p className="text-xs text-ink-soft">
+                  Ticking a task box is NOT mastery — a skill counts as mastered only after theory, practical, independent work, and self-test are all confirmed.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+                <div className="rounded-lg border border-beige bg-sheet p-3">
+                  <div className="text-[11px] text-ink-muted">Task marked complete</div>
+                  <div className="mt-1 font-mono text-xl font-medium text-ink">
+                    {verification.tasksMarkedComplete}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-beige bg-sheet p-3">
+                  <div className="text-[11px] text-ink-muted">Practice completed</div>
+                  <div className="mt-1 font-mono text-xl font-medium text-ink">
+                    {verification.practiceCompleted}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-beige bg-sheet p-3">
+                  <div className="text-[11px] text-ink-muted">Concept understood</div>
+                  <div className="mt-1 font-mono text-xl font-medium text-pastel-blue-ink">
+                    {verification.conceptsUnderstood}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-beige bg-sheet p-3">
+                  <div className="text-[11px] text-ink-muted">Test passed</div>
+                  <div className="mt-1 font-mono text-xl font-medium text-[#8a5722]">
+                    {verification.testsPassed}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-sage/45 bg-sage-soft/75 p-3">
+                  <div className="text-[11px] text-sage-dark font-medium">Skill mastered (4/4)</div>
+                  <div className="mt-1 font-mono text-xl font-semibold text-sage-dark">
+                    {verification.skillsMastered}
+                  </div>
+                </div>
+              </div>
+              <p className="font-mono text-[11px] text-ink-soft">
+                Python chapters mastered: {verification.pythonChaptersMastered} · Revision checks done: {verification.revisionCompleted}
+              </p>
+            </div>
+
             <div className="rounded-xl border border-beige bg-sheet p-5">
               <h2 className="font-serif text-xl text-ink">All-Time Progress by Subject</h2>
               <p className="mb-3 text-xs text-ink-muted">Confirmed completions only — partial tasks are excluded.</p>
@@ -745,13 +871,13 @@ export function AnalyticsView({
         {/* ==================== 5. REWARDS & ACHIEVEMENTS ==================== */}
         {periodTab === 'rewards' && (
           <div className="space-y-5">
-            <div className="rounded-xl border border-sage/35 bg-gradient-to-br from-[#f4f8f3] to-[#faf6ee] p-5 space-y-3">
+            <div className="rounded-xl border border-sage/35 bg-gradient-to-br from-[#eef2e8] to-[#f5f0e6] p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-sage-dark">
                     Verified Progress Rewards (Zero Duplicates)
                   </p>
-                  <h2 className="mt-0.5 font-hand text-4xl font-bold text-[#2c3b2e]">
+                  <h2 className="mt-0.5 font-hand text-4xl font-bold text-[#3d352e]">
                     Level {rewards.level} · {rewards.levelTitle}
                   </h2>
                 </div>
