@@ -1,3 +1,6 @@
+Permanent Link which run on Vercel :
+https://life-flow-5-month-tracker.vercel.app/
+
 # The Level Up Journal — 2027
 
 A calm, distraction-free, **132-day personal study diary** built for daily use from **4 January 2027 to 15 May 2027** (daily study limit: **5 hours 30 minutes**).
