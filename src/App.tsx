@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BarChart3,
@@ -16,24 +16,56 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { AICoachView } from './components/AICoachView';
-import { AnalyticsView } from './components/AnalyticsView';
-import { BlenderView } from './components/BlenderView';
-import { CareerReadinessView } from './components/CareerReadinessView';
 import { DailyJournalView } from './components/DailyJournalView';
-import { DatePickerModal } from './components/DatePickerModal';
 import { DiaryCover } from './components/DiaryCover';
-import { DSATrackerView } from './components/DSATrackerView';
-import { EnglishView } from './components/EnglishView';
-import { PracticeTestsView } from './components/PracticeTestsView';
-import { ProjectsView } from './components/ProjectsView';
-import { RoadmapView } from './components/RoadmapView';
-import { SyncSettingsView } from './components/SyncSettingsView';
 import { SyncStatusBadge } from './components/SyncStatusBadge';
 import { getDefaultJournalDate } from './data/dates';
 import { useDialogA11y } from './hooks/useDialogA11y';
 import { useJournal } from './hooks/useJournal';
 import { NavTab } from './types/journal';
+
+// Lazy-load secondary views so opening the Diary Cover & Daily Journal stays lightweight
+const AICoachView = lazy(() =>
+  import('./components/AICoachView').then((m) => ({ default: m.AICoachView }))
+);
+const AnalyticsView = lazy(() =>
+  import('./components/AnalyticsView').then((m) => ({ default: m.AnalyticsView }))
+);
+const BlenderView = lazy(() =>
+  import('./components/BlenderView').then((m) => ({ default: m.BlenderView }))
+);
+const CareerReadinessView = lazy(() =>
+  import('./components/CareerReadinessView').then((m) => ({ default: m.CareerReadinessView }))
+);
+const DatePickerModal = lazy(() =>
+  import('./components/DatePickerModal').then((m) => ({ default: m.DatePickerModal }))
+);
+const DSATrackerView = lazy(() =>
+  import('./components/DSATrackerView').then((m) => ({ default: m.DSATrackerView }))
+);
+const EnglishView = lazy(() =>
+  import('./components/EnglishView').then((m) => ({ default: m.EnglishView }))
+);
+const PracticeTestsView = lazy(() =>
+  import('./components/PracticeTestsView').then((m) => ({ default: m.PracticeTestsView }))
+);
+const ProjectsView = lazy(() =>
+  import('./components/ProjectsView').then((m) => ({ default: m.ProjectsView }))
+);
+const RoadmapView = lazy(() =>
+  import('./components/RoadmapView').then((m) => ({ default: m.RoadmapView }))
+);
+const SyncSettingsView = lazy(() =>
+  import('./components/SyncSettingsView').then((m) => ({ default: m.SyncSettingsView }))
+);
+
+function ViewLoadingFallback() {
+  return (
+    <div className="journal-sheet rounded-2xl px-6 py-10 text-center text-sm text-ink-muted animate-page-fade">
+      Opening page…
+    </div>
+  );
+}
 
 interface MenuEntry {
   id: NavTab;
@@ -320,6 +352,7 @@ export function App() {
           />
         )}
 
+        <Suspense fallback={<ViewLoadingFallback />}>
         {activeTab === 'career' && (
           <CareerReadinessView
             activeDate={activeDate}
@@ -422,6 +455,7 @@ export function App() {
             onSetPreviewWidth={setPreviewWidth}
           />
         )}
+        </Suspense>
       </main>
 
       {/* Quiet Paper Index Drawer (Secondary Navigation) */}
@@ -515,13 +549,17 @@ export function App() {
       )}
 
       {/* 132-Day Interactive Calendar Modal */}
-      <DatePickerModal
-        open={calendarOpen}
-        activeDate={activeDate}
-        state={journal.state}
-        onSelect={handleSelectDate}
-        onClose={() => setCalendarOpen(false)}
-      />
+      {calendarOpen && (
+        <Suspense fallback={null}>
+          <DatePickerModal
+            open={calendarOpen}
+            activeDate={activeDate}
+            state={journal.state}
+            onSelect={handleSelectDate}
+            onClose={() => setCalendarOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Quiet Book Colophon Footer (shown on secondary pages; diary page has its own book footer) */}
       {activeTab !== 'journal' && (

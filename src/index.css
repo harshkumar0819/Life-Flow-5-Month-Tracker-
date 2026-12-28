@@ -19,10 +19,10 @@
   --color-pastel-blue: #e1ebf1;
   --color-pastel-blue-ink: #415e72;
 
-  --font-hand: "Caveat", "Patrick Hand", Georgia, cursive;
-  --font-note: "Patrick Hand", "Inter", sans-serif;
-  --font-serif: "Newsreader", "Cormorant Garamond", Georgia, "Times New Roman", serif;
-  --font-display: "Cormorant Garamond", "Newsreader", Georgia, serif;
+  --font-hand: "Caveat", Georgia, cursive;
+  --font-note: "Caveat", "Inter", sans-serif;
+  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-display: "Newsreader", Georgia, serif;
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
