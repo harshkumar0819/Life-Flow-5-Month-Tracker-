@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ArrowLeft,
   BarChart3,
@@ -31,6 +31,7 @@ import { RoadmapView } from './components/RoadmapView';
 import { SyncSettingsView } from './components/SyncSettingsView';
 import { SyncStatusBadge } from './components/SyncStatusBadge';
 import { getDefaultJournalDate } from './data/dates';
+import { useDialogA11y } from './hooks/useDialogA11y';
 import { useJournal } from './hooks/useJournal';
 import { NavTab } from './types/journal';
 
@@ -68,8 +69,17 @@ export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [previewWidth, setPreviewWidth] = useState<number | null>(null);
   const [previewCustomInput, setPreviewCustomInput] = useState('');
+  const menuDrawerRef = useRef<HTMLElement>(null);
+  const menuCloseBtnRef = useRef<HTMLButtonElement>(null);
   const isInsidePreviewFrame =
     typeof window !== 'undefined' && window.self !== window.top;
+
+  useDialogA11y({
+    open: menuOpen,
+    onClose: () => setMenuOpen(false),
+    containerRef: menuDrawerRef,
+    initialFocusRef: menuCloseBtnRef,
+  });
 
   const handleSelectDate = (date: string) => {
     setActiveDate(date);
@@ -248,7 +258,10 @@ export function App() {
               type="button"
               onClick={() => setMenuOpen(true)}
               className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-beige bg-sheet px-2.5 py-1 text-[11px] font-medium text-ink-soft transition hover:border-sage/50 hover:text-ink sm:px-3"
-              aria-label="Open journal menu"
+              aria-label="Open journal index menu"
+              aria-haspopup="dialog"
+              aria-expanded={menuOpen}
+              aria-controls="journal-index-drawer"
             >
               <Menu className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Index</span>
@@ -418,10 +431,13 @@ export function App() {
           onClick={() => setMenuOpen(false)}
           role="dialog"
           aria-modal="true"
-          aria-label="Journal index menu"
+          aria-labelledby="journal-index-title"
         >
           <aside
-            className="safe-bottom flex h-full w-full max-w-xs flex-col border-l border-beige bg-sheet shadow-2xl animate-page-fade"
+            id="journal-index-drawer"
+            ref={menuDrawerRef}
+            tabIndex={-1}
+            className="safe-bottom flex h-full w-full max-w-xs flex-col border-l border-beige bg-sheet shadow-2xl focus:outline-none animate-page-fade"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-beige px-5 py-4">
@@ -429,13 +445,16 @@ export function App() {
                 <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-sage-dark">
                   Table of Contents
                 </p>
-                <h2 className="font-serif text-xl text-ink">Journal Index</h2>
+                <h2 id="journal-index-title" className="font-serif text-xl text-ink">
+                  Journal Index
+                </h2>
               </div>
               <button
+                ref={menuCloseBtnRef}
                 type="button"
                 onClick={() => setMenuOpen(false)}
-                className="rounded-full p-2 text-ink-muted hover:bg-paper-deep hover:text-ink"
-                aria-label="Close menu"
+                className="rounded-full p-2 text-ink-muted hover:bg-paper-deep hover:text-ink focus:outline-none focus:ring-2 focus:ring-sage"
+                aria-label="Close journal index menu"
               >
                 <X className="h-4 w-4" />
               </button>

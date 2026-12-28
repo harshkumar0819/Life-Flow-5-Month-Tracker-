@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { getMonthPlans, MONTH_ROADMAP } from '../data/curriculum';
 import {
   formatShortDate,
@@ -34,6 +35,15 @@ export function DatePickerModal({
   const [viewMonth, setViewMonth] = useState<number>(() => getProgramMonthIndex(activeDate));
   const [jumpDate, setJumpDate] = useState<string>(activeDate);
   const [jumpError, setJumpError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+
+  useDialogA11y({
+    open,
+    onClose,
+    containerRef: dialogRef,
+    initialFocusRef: closeBtnRef,
+  });
 
   useEffect(() => {
     if (open) {
@@ -97,10 +107,12 @@ export function DatePickerModal({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="Interactive 132-day calendar"
+      aria-labelledby="calendar-modal-title"
     >
       <div
-        className="journal-sheet flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl animate-page-fade"
+        ref={dialogRef}
+        tabIndex={-1}
+        className="journal-sheet flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl focus:outline-none animate-page-fade"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -109,12 +121,15 @@ export function DatePickerModal({
             <p className="font-mono text-[11px] uppercase tracking-widest text-sage">
               Interactive Calendar · 132 Days
             </p>
-            <h2 className="font-serif text-xl text-ink">4 Jan – 15 May 2027</h2>
+            <h2 id="calendar-modal-title" className="font-serif text-xl text-ink">
+              4 Jan – 15 May 2027
+            </h2>
           </div>
           <button
+            ref={closeBtnRef}
             type="button"
             onClick={onClose}
-            className="rounded-full p-2 text-ink-soft transition hover:bg-paper-deep hover:text-ink"
+            className="rounded-full p-2 text-ink-soft transition hover:bg-paper-deep hover:text-ink focus:outline-none focus:ring-2 focus:ring-sage"
             aria-label="Close calendar"
           >
             <X className="h-4.5 w-4.5" />
