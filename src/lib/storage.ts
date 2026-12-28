@@ -1,6 +1,9 @@
 import { BLENDER_MILESTONES, PROJECT_DEFINITIONS } from '../data/curriculum';
 import { DAILY_STUDY_LIMIT_MINUTES, getAllProgramDates } from '../data/dates';
 import { DayEntry, JournalState, ProjectChecklistItem, ProjectState } from '../types/journal';
+import { mergeJournalStates } from './syncMerge';
+
+export { mergeJournalStates } from './syncMerge';
 
 export const STORAGE_KEY = 'level_up_journal_2027_v1';
 
@@ -198,15 +201,12 @@ export function exportJournalJson(state: JournalState): void {
 }
 
 /**
- * Simple deterministic merge: keeps the newer updatedAt snapshot when one side is empty or newer.
- * Never silently discards user data if the remote record is empty.
+ * Safe deterministic merge: delegates to field-level merge so offline edits
+ * on one device are preserved alongside changes made on another device.
  */
 export function pickNewerState(local: JournalState, remote: JournalState | null): JournalState {
   if (!remote) return local;
-  const localTime = Date.parse(local.updatedAt || '1970-01-01T00:00:00Z');
-  const remoteTime = Date.parse(remote.updatedAt || '1970-01-01T00:00:00Z');
-  if (remoteTime > localTime) return normalizeJournalState(remote);
-  return local;
+  return mergeJournalStates(local, normalizeJournalState(remote)).merged;
 }
 
 export function generateId(prefix: string): string {

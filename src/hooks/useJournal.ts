@@ -17,10 +17,11 @@ import {
   createEmptyDayEntry,
   generateId,
   loadLocalState,
+  mergeJournalStates,
   normalizeJournalState,
-  pickNewerState,
   saveLocalState,
 } from '../lib/storage';
+import { createSerialQueue } from '../lib/syncQueue';
 import {
   getSupabaseClient,
   isSupabaseConfigured,
@@ -46,9 +47,27 @@ export function useJournal() {
 
   const stateRef = useRef<JournalState>(state);
   const pushTimerRef = useRef<number | null>(null);
-  const isHydratingRemoteRef = useRef(false);
-  const isSyncingRef = useRef(false);
+  const retryTimerRef = useRef<number | null>(null);
+  const pendingPushRef = useRef(false);
+  const pendingReplaceRef = useRef(false);
+  const retryCountRef = useRef(0);
+  const syncQueueRef = useRef(createSerialQueue());
   const lastHydratedUpdatedAtRef = useRef<string | null>(null);
+
+  const RETRY_DELAYS_MS = [5000, 15000, 45000];
+
+  const clearTimers = useCallback(() => {
+    if (pushTimerRef.current) {
+      window.clearTimeout(pushTimerRef.current);
+      pushTimerRef.current = null;
+    }
+    if (retryTimerRef.current) {
+      window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => clearTimers(), [clearTimers]);
 
   stateRef.current = state;
 
@@ -60,6 +79,11 @@ export function useJournal() {
   // Helper to commit a state mutation with fresh updatedAt timestamp
   const updateState = useCallback((updater: (prev: JournalState) => JournalState) => {
     const now = new Date().toISOString();
+    // Clearing lastHydratedUpdatedAtRef ensures even an edit made immediately after
+    // a remote pull is ALWAYS scheduled for upload (no fragile hydration timer!).
+    lastHydratedUpdatedAtRef.current = null;
+    pendingPushRef.current = true;
+    retryCountRef.current = 0;
     setState((prev) => {
       const next = updater(prev);
       return { ...next, version: 1, updatedAt: now };
@@ -67,11 +91,11 @@ export function useJournal() {
     setLastSavedLabel('Saved just now');
   }, []);
 
-  // Debounced cloud sync when signed in to Supabase
+  // Serialized pull → field-level merge → push (with explicit replace path for reset/restore)
   const syncNow = useCallback(
     async (explicitUser?: User | null) => {
       const targetUser = explicitUser ?? user;
-      if (!isSupabaseConfigured || !targetUser || isSyncingRef.current) return;
+      if (!isSupabaseConfigured || !targetUser) return;
 
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         setSyncStatus('offline');
@@ -79,64 +103,142 @@ export function useJournal() {
         return;
       }
 
-      isSyncingRef.current = true;
-      setSyncStatus('syncing');
-      setSyncError(null);
+      if (retryTimerRef.current) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
 
-      try {
-        const { state: remote, error: pullError } = await pullRemoteState(targetUser.id);
-        if (pullError) {
-          setSyncStatus(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error');
-          setSyncError(pullError);
+      const scheduleBoundedRetry = () => {
+        const isOff = typeof navigator !== 'undefined' && !navigator.onLine;
+        if (!isOff && retryCountRef.current < RETRY_DELAYS_MS.length) {
+          const delay = RETRY_DELAYS_MS[retryCountRef.current];
+          retryCountRef.current += 1;
+          retryTimerRef.current = window.setTimeout(() => {
+            retryTimerRef.current = null;
+            void syncNow(targetUser);
+          }, delay);
+        }
+      };
+
+      return syncQueueRef.current.enqueue(async () => {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          setSyncStatus('offline');
+          setLastSavedLabel('Saved offline');
           return;
         }
 
-        const local = stateRef.current;
-        const winner = pickNewerState(local, remote);
+        setSyncStatus('syncing');
+        setSyncError(null);
 
-        if (winner !== local) {
-          isHydratingRemoteRef.current = true;
-          lastHydratedUpdatedAtRef.current = winner.updatedAt;
-          setState(winner);
-          saveLocalState(winner);
-          setLastSyncedAt(new Date().toISOString());
-          setSyncStatus('synced');
-          setLastSavedLabel('Synced from cloud');
-          window.setTimeout(() => {
-            isHydratingRemoteRef.current = false;
-          }, 50);
-          return;
-        }
-
-        // Push local snapshot up to cloud if newer or remote doesn't exist
-        const hasAnyLocalData = local.updatedAt !== new Date(0).toISOString();
-        if (hasAnyLocalData || !remote) {
-          const { error: pushError, updatedAt } = await pushRemoteState(targetUser.id, local);
-          if (pushError) {
-            setSyncStatus(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error');
-            setSyncError(pushError);
+        try {
+          // Explicit destructive replacement path (only set by confirmed reset or full backup import)
+          if (pendingReplaceRef.current) {
+            const snapshotToPush = stateRef.current;
+            const { error: replaceError, updatedAt } = await pushRemoteState(
+              targetUser.id,
+              snapshotToPush
+            );
+            if (replaceError) {
+              pendingReplaceRef.current = true;
+              pendingPushRef.current = true;
+              const isOff = typeof navigator !== 'undefined' && !navigator.onLine;
+              setSyncStatus(isOff ? 'offline' : 'error');
+              setSyncError(replaceError);
+              setLastSavedLabel('Local change saved · Cloud replace failed');
+              scheduleBoundedRetry();
+              return;
+            }
+            if (stateRef.current.updatedAt === snapshotToPush.updatedAt) {
+              pendingReplaceRef.current = false;
+              pendingPushRef.current = false;
+            }
+            retryCountRef.current = 0;
+            setLastSyncedAt(updatedAt ?? new Date().toISOString());
+            setSyncStatus('synced');
+            setLastSavedLabel('Synced replacement');
             return;
           }
-          setLastSyncedAt(updatedAt ?? new Date().toISOString());
+
+          // Standard safe path: pull → field-level merge → push if needed
+          const { state: remote, error: pullError } = await pullRemoteState(targetUser.id);
+          if (pullError) {
+            const isOff = typeof navigator !== 'undefined' && !navigator.onLine;
+            setSyncStatus(isOff ? 'offline' : 'error');
+            setSyncError(pullError);
+            scheduleBoundedRetry();
+            return;
+          }
+
+          // Re-read the LATEST local state AFTER the pull completes so concurrent edits are never lost!
+          const latestLocal = stateRef.current;
+          const { merged, localNeedsPush, remoteHadNewData } = mergeJournalStates(
+            latestLocal,
+            remote
+          );
+
+          if (remoteHadNewData) {
+            lastHydratedUpdatedAtRef.current = merged.updatedAt;
+            stateRef.current = merged;
+            setState(merged);
+            saveLocalState(merged);
+          }
+
+          if (localNeedsPush || pendingPushRef.current || !remote) {
+            const snapshotToPush = stateRef.current;
+            const { error: pushError, updatedAt } = await pushRemoteState(
+              targetUser.id,
+              snapshotToPush
+            );
+            if (pushError) {
+              pendingPushRef.current = true;
+              const isOff = typeof navigator !== 'undefined' && !navigator.onLine;
+              setSyncStatus(isOff ? 'offline' : 'error');
+              setSyncError(pushError);
+              scheduleBoundedRetry();
+              return;
+            }
+
+            // Only clear pendingPushRef if no newer local edit happened while push was in flight!
+            if (stateRef.current.updatedAt === snapshotToPush.updatedAt) {
+              pendingPushRef.current = false;
+            }
+            retryCountRef.current = 0;
+            setLastSyncedAt(updatedAt ?? new Date().toISOString());
+          } else {
+            pendingPushRef.current = false;
+            retryCountRef.current = 0;
+            setLastSyncedAt(new Date().toISOString());
+          }
+
+          setSyncStatus('synced');
+          setLastSavedLabel(remoteHadNewData ? 'Merged & synced' : 'Synced');
+        } catch (err) {
+          // Never leave sync status stuck on 'syncing' if pull/push throws unexpectedly
+          const message = err instanceof Error ? err.message : 'Unexpected synchronization error.';
+          const isOff = typeof navigator !== 'undefined' && !navigator.onLine;
+          setSyncStatus(isOff ? 'offline' : 'error');
+          setSyncError(message);
+          setLastSavedLabel('Saved locally · Sync error');
+          scheduleBoundedRetry();
         }
-        setSyncStatus('synced');
-        setLastSavedLabel('Synced');
-      } finally {
-        isSyncingRef.current = false;
-      }
+      });
     },
     [user]
   );
 
-  // Schedule debounced push on local changes while authenticated
+  // Schedule debounced serialized push on local changes while authenticated
   useEffect(() => {
-    if (!isSupabaseConfigured || !user || isHydratingRemoteRef.current) return;
+    if (!isSupabaseConfigured || !user) return;
     if (state.updatedAt === new Date(0).toISOString()) return;
-    if (lastHydratedUpdatedAtRef.current && state.updatedAt === lastHydratedUpdatedAtRef.current) {
+    if (
+      lastHydratedUpdatedAtRef.current !== null &&
+      state.updatedAt === lastHydratedUpdatedAtRef.current
+    ) {
       return;
     }
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      pendingPushRef.current = true;
       setSyncStatus('offline');
       setLastSavedLabel('Saved offline — will sync online');
       return;
@@ -146,28 +248,9 @@ export function useJournal() {
       window.clearTimeout(pushTimerRef.current);
     }
 
-    pushTimerRef.current = window.setTimeout(async () => {
+    pushTimerRef.current = window.setTimeout(() => {
       pushTimerRef.current = null;
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        setSyncStatus('offline');
-        return;
-      }
-      isSyncingRef.current = true;
-      setSyncStatus('syncing');
-      try {
-        const { error, updatedAt } = await pushRemoteState(user.id, stateRef.current);
-        if (error) {
-          setSyncStatus(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error');
-          setSyncError(error);
-        } else {
-          setSyncStatus('synced');
-          setSyncError(null);
-          setLastSyncedAt(updatedAt ?? new Date().toISOString());
-          setLastSavedLabel('Synced');
-        }
-      } finally {
-        isSyncingRef.current = false;
-      }
+      void syncNow(user);
     }, 900);
 
     return () => {
@@ -176,12 +259,13 @@ export function useJournal() {
         pushTimerRef.current = null;
       }
     };
-  }, [state.updatedAt, user]);
+  }, [state.updatedAt, user, syncNow]);
 
   // Track browser online / offline state and auto-sync on reconnect
   useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true);
+      retryCountRef.current = 0;
       if (isSupabaseConfigured && user) {
         void syncNow(user);
       } else if (isSupabaseConfigured) {
@@ -190,6 +274,10 @@ export function useJournal() {
     };
     const handleOffline = () => {
       setIsOnline(false);
+      if (retryTimerRef.current) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
       if (isSupabaseConfigured) {
         setSyncStatus('offline');
         setLastSavedLabel('Saved offline');
@@ -204,12 +292,12 @@ export function useJournal() {
     };
   }, [user, syncNow]);
 
-  // Automatically pull newer cloud changes when returning to this tab or mobile app
+  // Automatically pull & merge newer cloud changes when returning to this tab or mobile app
   useEffect(() => {
     if (!isSupabaseConfigured || !user) return;
 
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible' && !pushTimerRef.current && !isSyncingRef.current) {
+      if (document.visibilityState === 'visible') {
         void syncNow(user);
       }
     };
@@ -617,23 +705,30 @@ export function useJournal() {
     [updateState]
   );
 
-  const importStateJson = useCallback(
-    (raw: unknown) => {
-      const hydrated = normalizeJournalState(raw);
-      hydrated.updatedAt = new Date().toISOString();
-      setState(hydrated);
-      saveLocalState(hydrated);
-      setLastSavedLabel('Backup imported');
-    },
-    []
-  );
+  const importStateJson = useCallback((raw: unknown) => {
+    const hydrated = normalizeJournalState(raw);
+    hydrated.updatedAt = new Date().toISOString();
+    lastHydratedUpdatedAtRef.current = null;
+    pendingReplaceRef.current = true;
+    pendingPushRef.current = true;
+    retryCountRef.current = 0;
+    stateRef.current = hydrated;
+    setState(hydrated);
+    saveLocalState(hydrated);
+    setLastSavedLabel('Backup imported (pending cloud sync)');
+  }, []);
 
   const resetAllData = useCallback(() => {
     const fresh = normalizeJournalState(null);
     fresh.updatedAt = new Date().toISOString();
+    lastHydratedUpdatedAtRef.current = null;
+    pendingReplaceRef.current = true;
+    pendingPushRef.current = true;
+    retryCountRef.current = 0;
+    stateRef.current = fresh;
     setState(fresh);
     saveLocalState(fresh);
-    setLastSavedLabel('Journal reset');
+    setLastSavedLabel('Journal reset (pending cloud sync)');
   }, []);
 
   return {

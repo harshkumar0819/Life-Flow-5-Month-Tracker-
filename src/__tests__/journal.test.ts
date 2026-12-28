@@ -264,8 +264,8 @@ describe('AI Coach prompt builders & storage merge', () => {
   it('picks the newer snapshot cleanly and normalizes partial JSON', () => {
     const older = normalizeJournalState({ updatedAt: '2027-01-05T10:00:00Z', completedTasks: { a: true } });
     const newer = normalizeJournalState({ updatedAt: '2027-01-05T12:00:00Z', completedTasks: { b: true } });
-    expect(pickNewerState(older, newer).completedTasks).toEqual({ b: true });
-    expect(pickNewerState(newer, older).completedTasks).toEqual({ b: true });
+    expect(pickNewerState(older, newer).completedTasks).toEqual({ a: true, b: true });
+    expect(pickNewerState(newer, older).completedTasks).toEqual({ a: true, b: true });
     expect(pickNewerState(older, null).completedTasks).toEqual({ a: true });
   });
 });
