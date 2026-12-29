@@ -9,6 +9,7 @@ import {
   ClipboardCheck,
   Code2,
   Compass,
+  FileText,
   FolderGit2,
   Map,
   Menu,
@@ -39,6 +40,9 @@ const BlenderView = lazy(() =>
 );
 const CareerReadinessView = lazy(() =>
   import('./components/CareerReadinessView').then((m) => ({ default: m.CareerReadinessView }))
+);
+const CollegeTrainingDiaryView = lazy(() =>
+  import('./components/CollegeTrainingDiaryView').then((m) => ({ default: m.CollegeTrainingDiaryView }))
 );
 const DatePickerModal = lazy(() =>
   import('./components/DatePickerModal').then((m) => ({ default: m.DatePickerModal }))
@@ -100,6 +104,7 @@ const MENU_ENTRIES: MenuEntry[] = [
   { id: 'future', label: 'My Future Self', hint: 'Personal goals & vision journal', icon: Sparkles },
   { id: 'discipline', label: 'My Discipline', hint: 'Streaks, consistency & milestones', icon: ClipboardCheck },
   { id: 'reflection', label: 'My Reflection', hint: 'Saved notes & evening reflections', icon: BookOpen },
+  { id: 'college', label: 'College Training Diary', hint: 'Printable 1-page daily report (A4 PDF)', icon: FileText },
   { id: 'career', label: 'Career Readiness', hint: 'DSA 13 topics, CS core & job tracker', icon: Briefcase },
   { id: 'practice', label: 'Practice & Tests', hint: 'Quizzes, weekly tests & platforms', icon: ClipboardCheck },
   { id: 'roadmap', label: 'Roadmap', hint: '5 months & 19 weekly goals', icon: Map },
@@ -475,6 +480,17 @@ export function App() {
               setActiveDate(d);
               journal.updatePreferences({ lastOpenedDate: d });
             }}
+            onUpdateDayEntry={journal.updateDayEntry}
+          />
+        )}
+
+        {activeTab === 'college' && (
+          <CollegeTrainingDiaryView
+            activeDate={activeDate}
+            state={journal.state}
+            lastSavedLabel={journal.lastSavedLabel}
+            onSelectDate={handleSelectDate}
+            onOpenCalendar={() => setCalendarOpen(true)}
             onUpdateDayEntry={journal.updateDayEntry}
           />
         )}

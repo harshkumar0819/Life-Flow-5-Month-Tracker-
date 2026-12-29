@@ -399,3 +399,53 @@ main pre {
   border: 0;
   border-top: 1px dashed #c8b89d;
 }
+
+/* Crisp one-page A4 print layout for College Training Diary */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #1f241f !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  header,
+  nav,
+  footer,
+  .print-hidden {
+    display: none !important;
+  }
+
+  main {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .college-print-sheet {
+    background: #ffffff !important;
+    background-image: none !important;
+    border: 1px solid #9fa69c !important;
+    border-radius: 4px !important;
+    box-shadow: none !important;
+    padding: 14px 18px !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .college-print-sheet textarea,
+  .college-print-sheet input {
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    resize: none !important;
+  }
+}

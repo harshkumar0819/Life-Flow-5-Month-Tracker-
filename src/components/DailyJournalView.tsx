@@ -2399,13 +2399,23 @@ export function DailyJournalView({
             <span>Previous page</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onOpenCalendar}
-            className="rounded-full px-3 py-1.5 font-mono text-xs font-medium text-ink-soft transition hover:bg-paper-deep hover:text-ink"
-          >
-            Page {plan.dayNumber} / {TOTAL_PROGRAM_DAYS}
-          </button>
+          <div className="flex flex-wrap items-center gap-1">
+            <button
+              type="button"
+              onClick={onOpenCalendar}
+              className="rounded-full px-3 py-1.5 font-mono text-xs font-medium text-ink-soft transition hover:bg-paper-deep hover:text-ink"
+            >
+              Page {plan.dayNumber} / {TOTAL_PROGRAM_DAYS}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('college')}
+              className="rounded-full border border-beige-strong/80 bg-sheet px-2.5 py-1 text-[11px] font-medium text-sage-dark transition hover:border-sage"
+              title="Open printable College Training Diary for this day"
+            >
+              College Report
+            </button>
+          </div>
 
           <button
             type="button"

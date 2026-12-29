@@ -434,6 +434,27 @@ function mergeDayEntry(
     teacherCheckIns: Object.keys(teacherCheckIns).length > 0 ? teacherCheckIns : undefined,
     outputConfirmed: Object.keys(outputConfirmed).length > 0 ? outputConfirmed : undefined,
     chapterMastery: mergeChapterMastery(newer.chapterMastery, older.chapterMastery),
+    collegeReport: (() => {
+      const l = localEntry.collegeReport;
+      const r = remoteEntry.collegeReport;
+      if (!l && !r) return undefined;
+      if (!l) return r;
+      if (!r) return l;
+      const lTime = parseTime(l.updatedAt || localEntry.updatedAt);
+      const rTime = parseTime(r.updatedAt || remoteEntry.updatedAt);
+      const repNewer = lTime >= rTime ? l : r;
+      const repOlder = lTime >= rTime ? r : l;
+      return {
+        topicsLearned: pickText(repNewer.topicsLearned, repOlder.topicsLearned),
+        practicalWork: pickText(repNewer.practicalWork, repOlder.practicalWork),
+        tasksCompleted: pickText(repNewer.tasksCompleted, repOlder.tasksCompleted),
+        projectWork: pickText(repNewer.projectWork, repOlder.projectWork),
+        whatILearned: pickText(repNewer.whatILearned, repOlder.whatILearned),
+        totalHours: pickText(repNewer.totalHours, repOlder.totalHours),
+        tomorrowPlan: pickText(repNewer.tomorrowPlan, repOlder.tomorrowPlan),
+        updatedAt: maxIso(repNewer.updatedAt, repOlder.updatedAt) || undefined,
+      };
+    })(),
     notebookChecklist: mergeNotebookChecklist(
       date,
       localEntry.notebookChecklist,

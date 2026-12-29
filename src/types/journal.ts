@@ -20,6 +20,7 @@ export type NavTab =
   | 'projects'
   | 'analytics'
   | 'coach'
+  | 'college'
   | 'sync';
 
 export interface LearningResource {
@@ -175,6 +176,17 @@ export interface EnglishRubricState {
   clarity?: number; // 1..5
 }
 
+export interface CollegeDailyReport {
+  topicsLearned?: string;
+  practicalWork?: string;
+  tasksCompleted?: string;
+  projectWork?: string;
+  whatILearned?: string;
+  totalHours?: string;
+  tomorrowPlan?: string;
+  updatedAt?: string;
+}
+
 export interface DayEntry {
   notes: string;
   doubts?: string;
@@ -205,6 +217,8 @@ export interface DayEntry {
   chapterMastery?: Partial<Record<SubjectKey, ChapterMastery>>;
   /** Optional physical notebook checklist per subject (6 items; zero auto-XP). */
   notebookChecklist?: Partial<Record<SubjectKey, NotebookChecklistState>>;
+  /** Optional editable College Training Diary daily report (saved & synced with DayEntry). */
+  collegeReport?: CollegeDailyReport;
   energy?: 'calm' | 'focused' | 'stretched' | 'low';
   recordedMinutes: number;
   customTasks?: DailyTask[];
