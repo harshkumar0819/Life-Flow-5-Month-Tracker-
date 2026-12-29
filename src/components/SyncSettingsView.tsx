@@ -5,6 +5,8 @@ import {
   Cloud,
   CloudOff,
   Download,
+  Eye,
+  EyeOff,
   LogOut,
   Monitor,
   RefreshCw,
@@ -13,6 +15,7 @@ import {
   Upload,
   WifiOff,
 } from 'lucide-react';
+import { formatAuthErrorMessage, getAuthRedirectUrl } from '../lib/authRedirect';
 import { exportJournalJson } from '../lib/storage';
 import { getSupabaseClient } from '../lib/supabase';
 import { JournalState, SyncStatus } from '../types/journal';
@@ -80,8 +83,14 @@ export function SyncSettingsView({
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [authMessage, setAuthMessage] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [canResendConfirmation, setCanResendConfirmation] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
+  const [resendBusy, setResendBusy] = useState(false);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -96,29 +105,110 @@ export function SyncSettingsView({
     const supabase = getSupabaseClient();
     if (!supabase) return;
 
-    setAuthBusy(true);
+    const cleanEmail = email.trim();
     setAuthMessage(null);
+    setAuthError(null);
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setAuthError('Please enter a valid email address.');
+      return;
+    }
+    if (password.length < 6) {
+      setAuthError('Password must be at least 6 characters.');
+      return;
+    }
+    if (authMode === 'signup' && password !== confirmPassword) {
+      setAuthError('Passwords do not match. Please re-enter both passwords carefully.');
+      return;
+    }
+
+    setAuthBusy(true);
     try {
+      const emailRedirectTo = getAuthRedirectUrl();
       if (authMode === 'signup') {
-        const { error } = await supabase.auth.signUp({ email: email.trim(), password });
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: { emailRedirectTo },
+        });
         if (error) {
-          setAuthMessage(error.message);
+          setAuthError(formatAuthErrorMessage(error.message));
+          if (error.message.toLowerCase().includes('already')) {
+            setCanResendConfirmation(false);
+          }
+        } else if (data.session) {
+          setAuthMessage('Account created and signed in! Syncing your diary with Supabase now.');
+          setPassword('');
+          setConfirmPassword('');
+          setCanResendConfirmation(false);
         } else {
-          setAuthMessage('Account created! Check your inbox if email confirmation is enabled, then sign in.');
+          setAuthMessage(
+            `Account created! Check ${cleanEmail} for your confirmation link. It will redirect right back to this diary.`
+          );
+          setCanResendConfirmation(true);
         }
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        const { error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
         if (error) {
-          setAuthMessage(error.message);
+          setAuthError(formatAuthErrorMessage(error.message));
+          if (error.message.toLowerCase().includes('not confirmed')) {
+            setCanResendConfirmation(true);
+          }
         } else {
           setAuthMessage('Signed in — syncing your journal with Supabase now.');
           setPassword('');
+          setCanResendConfirmation(false);
         }
       }
     } catch (err) {
-      setAuthMessage(err instanceof Error ? err.message : 'Unable to reach Supabase authentication. Please try again.');
+      setAuthError(
+        formatAuthErrorMessage(
+          err instanceof Error
+            ? err.message
+            : 'Network error — unable to reach Supabase authentication.'
+        )
+      );
     } finally {
       setAuthBusy(false);
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    const supabase = getSupabaseClient();
+    const cleanEmail = email.trim();
+    if (!supabase) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setAuthError('Enter your email address first so we can resend the confirmation link.');
+      return;
+    }
+
+    setResendBusy(true);
+    setAuthError(null);
+    setAuthMessage(null);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: cleanEmail,
+        options: { emailRedirectTo: getAuthRedirectUrl() },
+      });
+      if (error) {
+        setAuthError(formatAuthErrorMessage(error.message));
+      } else {
+        setAuthMessage(
+          `Confirmation email sent to ${cleanEmail}. Check your inbox and spam folder, then tap the link.`
+        );
+      }
+    } catch (err) {
+      setAuthError(
+        formatAuthErrorMessage(
+          err instanceof Error ? err.message : 'Could not resend confirmation email.'
+        )
+      );
+    } finally {
+      setResendBusy(false);
     }
   };
 
@@ -287,48 +377,116 @@ export function SyncSettingsView({
                 </div>
               )}
 
-              <form onSubmit={handleAuthSubmit} className="max-w-md space-y-3">
+              <form onSubmit={handleAuthSubmit} noValidate className="max-w-md space-y-3">
                 <div className="inline-flex rounded-lg border border-beige bg-sheet p-0.5 text-xs">
                   <button
                     type="button"
-                    onClick={() => setAuthMode('signin')}
-                    className={`rounded-md px-3 py-1 ${authMode === 'signin' ? 'bg-sage text-white' : 'text-ink-muted'}`}
+                    onClick={() => {
+                      setAuthMode('signin');
+                      setAuthError(null);
+                      setAuthMessage(null);
+                    }}
+                    className={`rounded-md px-3 py-1.5 font-medium ${authMode === 'signin' ? 'bg-sage-dark text-white' : 'text-ink-muted'}`}
                   >
                     Sign in
                   </button>
                   <button
                     type="button"
-                    onClick={() => setAuthMode('signup')}
-                    className={`rounded-md px-3 py-1 ${authMode === 'signup' ? 'bg-sage text-white' : 'text-ink-muted'}`}
+                    onClick={() => {
+                      setAuthMode('signup');
+                      setAuthError(null);
+                      setAuthMessage(null);
+                    }}
+                    className={`rounded-md px-3 py-1.5 font-medium ${authMode === 'signup' ? 'bg-sage-dark text-white' : 'text-ink-muted'}`}
                   >
                     Create account
                   </button>
                 </div>
                 <input
                   type="email"
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Email address"
                   required
                   className="w-full rounded-lg border border-beige bg-sheet px-3 py-2 text-sm text-ink focus:border-sage focus:outline-none"
                 />
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Password (min 6 characters)"
-                  minLength={6}
-                  required
-                  className="w-full rounded-lg border border-beige bg-sheet px-3 py-2 text-sm text-ink focus:border-sage focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={authBusy || syncStatus === 'offline'}
-                  className="rounded-lg bg-sage px-4 py-2 text-xs font-medium text-white hover:bg-sage-dark disabled:opacity-60"
-                >
-                  {authBusy ? 'Please wait…' : authMode === 'signin' ? 'Sign in & sync' : 'Create account'}
-                </button>
-                {authMessage && <p className="text-xs text-ink-soft">{authMessage}</p>}
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Password (min 6 characters)"
+                    minLength={6}
+                    required
+                    className="w-full rounded-lg border border-beige bg-sheet py-2 pl-3 pr-11 text-sm text-ink focus:border-sage focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-pressed={showPassword}
+                    className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-ink-muted hover:text-ink focus:outline-none focus:ring-2 focus:ring-sage"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+
+                {authMode === 'signup' && (
+                  <div className="relative">
+                    <input
+                      type={showConfirmPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Confirm password"
+                      minLength={6}
+                      required
+                      className="w-full rounded-lg border border-beige bg-sheet py-2 pl-3 pr-11 text-sm text-ink focus:border-sage focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword((prev) => !prev)}
+                      aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                      aria-pressed={showConfirmPassword}
+                      className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-ink-muted hover:text-ink focus:outline-none focus:ring-2 focus:ring-sage"
+                    >
+                      {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={authBusy || syncStatus === 'offline'}
+                    className="min-h-[38px] rounded-full bg-sage-dark px-5 py-2 text-xs font-semibold text-white hover:bg-sage disabled:opacity-60"
+                  >
+                    {authBusy ? 'Please wait…' : authMode === 'signin' ? 'Sign in & sync' : 'Create account'}
+                  </button>
+                  {(canResendConfirmation || authMode === 'signup') && (
+                    <button
+                      type="button"
+                      onClick={() => void handleResendConfirmation()}
+                      disabled={resendBusy || syncStatus === 'offline'}
+                      className="min-h-[38px] rounded-full border border-beige-strong bg-sheet px-3.5 py-2 text-xs font-medium text-ink-soft hover:border-sage hover:text-sage-dark disabled:opacity-60"
+                    >
+                      {resendBusy ? 'Sending…' : 'Resend confirmation email'}
+                    </button>
+                  )}
+                </div>
+
+                {authError && (
+                  <p role="alert" className="rounded-lg border border-terracotta/35 bg-terracotta-soft px-3 py-2 text-xs text-terracotta">
+                    {authError}
+                  </p>
+                )}
+                {authMessage && (
+                  <p role="status" className="rounded-lg border border-sage/35 bg-sage-soft px-3 py-2 text-xs text-sage-dark">
+                    {authMessage}
+                  </p>
+                )}
               </form>
             </div>
           )}

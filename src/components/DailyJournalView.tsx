@@ -2450,6 +2450,7 @@ export function DailyJournalView({
       <AskAIModal
         isOpen={Boolean(aiContext)}
         context={aiContext}
+        savedLinks={state.preferences.aiChatLinks}
         onClose={() => setAiContext(null)}
       />
 

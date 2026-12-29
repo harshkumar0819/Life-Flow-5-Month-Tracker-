@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   AI_PROVIDERS,
   buildLessonAIPrompt,
+  buildNewChatContextPrompt,
   copyTextSafely,
   QUICK_HELP_ACTIONS,
   resolveAIHelpMode,
+  validateSavedConversationUrl,
 } from '../lib/aiHelp';
+import { normalizeJournalState } from '../lib/storage';
+import { mergeJournalStates } from '../lib/syncMerge';
 
 describe('Personal AI Learning Assistant (Ask AI)', () => {
   it('provides the exact 3 free external AI provider URLs without requiring API keys', () => {
@@ -68,5 +72,76 @@ describe('Personal AI Learning Assistant (Ask AI)', () => {
   it('returns false safely instead of throwing when clipboard access is unavailable', async () => {
     const ok = await copyTextSafely('Test prompt');
     expect(ok).toBe(false);
+  });
+
+  it('strictly validates saved conversation URLs to official HTTPS provider domains only', () => {
+    expect(validateSavedConversationUrl('chatgpt', 'https://chatgpt.com/c/abc-123').valid).toBe(true);
+    expect(validateSavedConversationUrl('chatgpt', 'https://chat.openai.com/c/abc-123').valid).toBe(true);
+    expect(validateSavedConversationUrl('claude', 'https://claude.ai/chat/xyz-789').valid).toBe(true);
+    expect(validateSavedConversationUrl('gemini', 'https://gemini.google.com/app/abc').valid).toBe(true);
+
+    // Reject cross-provider, HTTP, JS, or phishing URLs
+    expect(validateSavedConversationUrl('claude', 'https://chatgpt.com/c/123').valid).toBe(false);
+    expect(validateSavedConversationUrl('chatgpt', 'http://chatgpt.com/c/123').valid).toBe(false);
+    expect(validateSavedConversationUrl('gemini', 'https://gemini.google.com.evil.com/app').valid).toBe(false);
+    expect(validateSavedConversationUrl('chatgpt', 'javascript:alert(1)').valid).toBe(false);
+    expect(validateSavedConversationUrl('claude', 'not-a-url').valid).toBe(false);
+
+    // Claude homeUrl never forces /new when continuing
+    const claude = AI_PROVIDERS.find((p) => p.id === 'claude')!;
+    expect(claude.homeUrl).toBe('https://claude.ai/');
+    expect(claude.url).toBe('https://claude.ai/new');
+  });
+
+  it('builds privacy-safe new-chat handoff context and preserves saved links across storage & sync', () => {
+    const handoff = buildNewChatContextPrompt(
+      {
+        dayNumber: 3,
+        subject: 'python',
+        subjectLabel: 'Python Backend',
+        chapter: 'Control Flow',
+        topic: 'if / elif / else',
+        explanation: 'Choose which code runs based on conditions.',
+        taskSummary: 'Build budget guard clauses.',
+      },
+      'hint-only',
+      'I got IndentationError on line 4',
+      2,
+      8
+    );
+    expect(handoff).toContain('Day 3 of 132');
+    expect(handoff).toContain('2 / 8 tasks completed');
+    expect(handoff).toContain('IndentationError');
+    expect(handoff).not.toMatch(/supabase|password|token|secret|\.env/i);
+
+    const local = normalizeJournalState({
+      updatedAt: '2027-01-04T10:00:00.000Z',
+      preferences: {
+        ownerName: '',
+        dailyLimitMinutes: 310,
+        pageTurnSound: true,
+        aiChatLinks: {
+          claude: 'https://claude.ai/chat/my-study-thread',
+          chatgpt: 'https://evil.example.com/fake',
+        },
+      },
+    });
+    expect(local.preferences.aiChatLinks?.claude).toBe('https://claude.ai/chat/my-study-thread');
+    expect(local.preferences.aiChatLinks?.chatgpt).toBeUndefined();
+
+    const remote = normalizeJournalState({
+      updatedAt: '2027-01-04T09:00:00.000Z',
+      preferences: {
+        ownerName: '',
+        dailyLimitMinutes: 310,
+        aiChatLinks: {
+          gemini: 'https://gemini.google.com/app/thread-1',
+        },
+      },
+    });
+    const { merged } = mergeJournalStates(local, remote);
+    expect(merged.preferences.pageTurnSound).toBe(true);
+    expect(merged.preferences.aiChatLinks?.claude).toBe('https://claude.ai/chat/my-study-thread');
+    expect(merged.preferences.aiChatLinks?.gemini).toBe('https://gemini.google.com/app/thread-1');
   });
 });

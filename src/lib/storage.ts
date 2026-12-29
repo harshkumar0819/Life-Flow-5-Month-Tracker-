@@ -1,6 +1,7 @@
 import { BLENDER_MILESTONES, PROJECT_DEFINITIONS } from '../data/curriculum';
 import { DAILY_STUDY_LIMIT_MINUTES, getAllProgramDates } from '../data/dates';
 import { DayEntry, JournalState, ProjectChecklistItem, ProjectState } from '../types/journal';
+import { validateSavedConversationUrl } from './aiHelp';
 import { mergeJournalStates } from './syncMerge';
 
 export { mergeJournalStates } from './syncMerge';
@@ -194,6 +195,21 @@ export function normalizeJournalState(raw: unknown): JournalState {
         typeof input.preferences?.pageTurnSound === 'boolean'
           ? input.preferences.pageTurnSound
           : undefined,
+      aiChatLinks: (() => {
+        const rawLinks = input.preferences?.aiChatLinks;
+        if (!rawLinks || typeof rawLinks !== 'object') return undefined;
+        const cleaned: Partial<Record<'chatgpt' | 'claude' | 'gemini', string>> = {};
+        for (const id of ['chatgpt', 'claude', 'gemini'] as const) {
+          const val = rawLinks[id];
+          if (typeof val === 'string' && val.trim()) {
+            const check = validateSavedConversationUrl(id, val);
+            if (check.valid && check.normalizedUrl) {
+              cleaned[id] = check.normalizedUrl;
+            }
+          }
+        }
+        return Object.keys(cleaned).length > 0 ? cleaned : undefined;
+      })(),
     },
   };
 }

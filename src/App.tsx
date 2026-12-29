@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from 'react';
+import { useEffect, lazy, Suspense, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BarChart3,
@@ -24,6 +24,7 @@ import { SyncStatusBadge } from './components/SyncStatusBadge';
 import { getDefaultJournalDate } from './data/dates';
 import { useDialogA11y } from './hooks/useDialogA11y';
 import { useJournal } from './hooks/useJournal';
+import { AuthCallbackNotice, parseAuthCallbackStatus } from './lib/authRedirect';
 import { NavTab } from './types/journal';
 
 // Lazy-load secondary views so opening the Diary Cover & Daily Journal stays lightweight
@@ -121,10 +122,26 @@ export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [previewWidth, setPreviewWidth] = useState<number | null>(null);
   const [previewCustomInput, setPreviewCustomInput] = useState('');
+  const [authNotice, setAuthNotice] = useState<AuthCallbackNotice | null>(null);
   const menuDrawerRef = useRef<HTMLElement>(null);
   const menuCloseBtnRef = useRef<HTMLButtonElement>(null);
   const isInsidePreviewFrame =
     typeof window !== 'undefined' && window.self !== window.top;
+
+  // Detect Supabase email confirmation / auth redirect outcome cleanly
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const notice = parseAuthCallbackStatus(window.location.search, window.location.hash);
+    if (!notice) return;
+    setAuthNotice(notice);
+    // Clean URL params/hash after giving Supabase client a tick to consume the session token
+    const timer = window.setTimeout(() => {
+      if (window.location.search || window.location.hash) {
+        window.history.replaceState(null, '', window.location.pathname);
+      }
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useDialogA11y({
     open: menuOpen,
@@ -354,6 +371,38 @@ export function App() {
           activeTab === 'journal' ? 'pt-3 sm:pt-5' : 'pt-5 sm:pt-8'
         }`}
       >
+        {authNotice && (
+          <div
+            role={authNotice.status === 'error' ? 'alert' : 'status'}
+            className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs leading-relaxed ${
+              authNotice.status === 'confirmed'
+                ? 'border-sage/35 bg-sage-soft text-sage-dark'
+                : 'border-terracotta/35 bg-terracotta-soft text-terracotta'
+            }`}
+          >
+            <span className="min-w-0 flex-1 font-medium">{authNotice.message}</span>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthNotice(null);
+                  handleNavigate('sync');
+                }}
+                className="rounded-full bg-sage-dark px-3.5 py-1.5 font-semibold text-white hover:bg-sage"
+              >
+                {authNotice.needsResend ? 'Open Sign In / Resend' : 'Open Sync & Backup'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthNotice(null)}
+                className="rounded-full border border-beige-strong bg-sheet px-3 py-1.5 font-medium text-ink"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+
         {activeTab !== 'journal' && (
           <div className="mb-4">
             <button
@@ -512,7 +561,11 @@ export function App() {
         )}
 
         {activeTab === 'coach' && (
-          <AICoachView activeDate={activeDate} state={journal.state} />
+          <AICoachView
+            activeDate={activeDate}
+            state={journal.state}
+            onUpdatePreferences={journal.updatePreferences}
+          />
         )}
 
         {activeTab === 'sync' && (

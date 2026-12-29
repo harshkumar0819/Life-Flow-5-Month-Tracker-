@@ -916,6 +916,17 @@ export function mergeJournalStates(
       newer.preferences?.dailyCommitmentNote,
       older.preferences?.dailyCommitmentNote
     ),
+    pageTurnSound:
+      typeof newer.preferences?.pageTurnSound === 'boolean'
+        ? newer.preferences.pageTurnSound
+        : older.preferences?.pageTurnSound,
+    aiChatLinks: (() => {
+      const mergedLinks: Partial<Record<'chatgpt' | 'claude' | 'gemini', string>> = {
+        ...(older.preferences?.aiChatLinks ?? {}),
+        ...(newer.preferences?.aiChatLinks ?? {}),
+      };
+      return Object.keys(mergedLinks).length > 0 ? mergedLinks : undefined;
+    })(),
   };
 
   const merged: JournalState = {

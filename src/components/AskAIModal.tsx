@@ -4,21 +4,25 @@ import { useDialogA11y } from '../hooks/useDialogA11y';
 import {
   AI_PROVIDERS,
   AIProvider,
+  AIProviderId,
   buildLessonAIPrompt,
   copyTextSafely,
   LessonAIContext,
   openExternalAIProvider,
+  openUrlInNewTab,
   QUICK_HELP_ACTIONS,
   QuickHelpActionId,
+  validateSavedConversationUrl,
 } from '../lib/aiHelp';
 
 interface AskAIModalProps {
   isOpen: boolean;
   context: LessonAIContext | null;
+  savedLinks?: Partial<Record<AIProviderId, string>>;
   onClose: () => void;
 }
 
-export function AskAIModal({ isOpen, context, onClose }: AskAIModalProps) {
+export function AskAIModal({ isOpen, context, savedLinks, onClose }: AskAIModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   useDialogA11y({
@@ -42,13 +46,26 @@ export function AskAIModal({ isOpen, context, onClose }: AskAIModalProps) {
 
   if (!isOpen || !context) return null;
 
-  const handleOpenProvider = async (provider: AIProvider) => {
+  const handleOpenProvider = async (provider: AIProvider, useSaved = false) => {
     const ok = await copyTextSafely(prompt);
-    openExternalAIProvider(provider);
+    const saved = useSaved ? savedLinks?.[provider.id] : undefined;
+    const validSaved =
+      saved && validateSavedConversationUrl(provider.id, saved).valid
+        ? validateSavedConversationUrl(provider.id, saved).normalizedUrl
+        : undefined;
+
+    if (validSaved) {
+      openUrlInNewTab(validSaved);
+    } else {
+      openExternalAIProvider(provider);
+    }
+
     if (ok) {
       setCopyFailed(false);
       setStatusMessage(
-        `Your question is copied. Paste it into the ${provider.name} chat.`
+        validSaved
+          ? `Your question is copied. Paste it into your saved ${provider.name} chat.`
+          : `Your question is copied. Paste it into the ${provider.name} chat.`
       );
     } else {
       setCopyFailed(true);
@@ -167,17 +184,30 @@ export function AskAIModal({ isOpen, context, onClose }: AskAIModalProps) {
               3. Copy question &amp; open an AI website (new tab):
             </p>
             <div className="grid gap-2 sm:grid-cols-3">
-              {AI_PROVIDERS.map((provider) => (
-                <button
-                  key={provider.id}
-                  type="button"
-                  onClick={() => void handleOpenProvider(provider)}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-sage-dark px-4 py-2 text-xs font-semibold text-white transition hover:bg-sage"
-                >
-                  <span>{provider.name}</span>
-                  <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-                </button>
-              ))}
+              {AI_PROVIDERS.map((provider) => {
+                const hasSaved = Boolean(savedLinks?.[provider.id]);
+                return (
+                  <div key={provider.id} className="space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => void handleOpenProvider(provider, hasSaved)}
+                      className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-full bg-sage-dark px-4 py-2 text-xs font-semibold text-white transition hover:bg-sage"
+                    >
+                      <span>{hasSaved ? `Continue ${provider.name}` : provider.name}</span>
+                      <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                    </button>
+                    {hasSaved && (
+                      <button
+                        type="button"
+                        onClick={() => void handleOpenProvider(provider, false)}
+                        className="w-full text-center text-[10.5px] font-medium text-sage-dark underline underline-offset-2 hover:text-sage"
+                      >
+                        Start new {provider.name} chat
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
             <p className="text-[10.5px] text-ink-muted">
               Free external websites only. Availability and usage limits depend on each provider and your account.

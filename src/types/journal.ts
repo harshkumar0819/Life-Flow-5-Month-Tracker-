@@ -316,6 +316,8 @@ export interface JournalPreferences {
   dailyCommitmentNote?: string;
   /** Soft synthesized paper page-turn sound (OFF by default). */
   pageTurnSound?: boolean;
+  /** Optional saved conversation links for continuing existing AI chats (official domains only). */
+  aiChatLinks?: Partial<Record<'chatgpt' | 'claude' | 'gemini', string>>;
 }
 
 export interface AssessmentRecord {

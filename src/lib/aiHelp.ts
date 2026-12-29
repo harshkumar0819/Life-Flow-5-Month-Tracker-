@@ -5,30 +5,85 @@ export type AIProviderId = 'chatgpt' | 'claude' | 'gemini';
 export interface AIProvider {
   id: AIProviderId;
   name: string;
+  /** Safe home URL (never forces `/new`). */
+  homeUrl: string;
+  /** Fresh new-chat URL used strictly for "Start New Chat". */
   url: string;
+  /** Official hostnames permitted for saved conversation links. */
+  allowedHosts: readonly string[];
   note: string;
+  exampleUrl: string;
 }
 
 export const AI_PROVIDERS: readonly AIProvider[] = [
   {
     id: 'chatgpt',
     name: 'ChatGPT',
+    homeUrl: 'https://chatgpt.com/',
     url: 'https://chatgpt.com/',
+    allowedHosts: ['chatgpt.com', 'chat.openai.com'],
     note: 'Opens ChatGPT in a new tab (free account limits apply).',
+    exampleUrl: 'https://chatgpt.com/c/...',
   },
   {
     id: 'claude',
     name: 'Claude',
+    homeUrl: 'https://claude.ai/',
     url: 'https://claude.ai/new',
+    allowedHosts: ['claude.ai'],
     note: 'Opens Claude in a new tab (free account limits apply).',
+    exampleUrl: 'https://claude.ai/chat/...',
   },
   {
     id: 'gemini',
     name: 'Google Gemini',
+    homeUrl: 'https://gemini.google.com/',
     url: 'https://gemini.google.com/app',
+    allowedHosts: ['gemini.google.com'],
     note: 'Opens Google Gemini in a new tab (free account limits apply).',
+    exampleUrl: 'https://gemini.google.com/app/...',
   },
 ];
+
+export function validateSavedConversationUrl(
+  providerId: AIProviderId,
+  rawUrl: string
+): { valid: boolean; normalizedUrl?: string; error?: string } {
+  const provider = AI_PROVIDERS.find((p) => p.id === providerId);
+  if (!provider) return { valid: false, error: 'Unknown AI provider.' };
+
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    return { valid: false, error: `Paste a valid ${provider.name} conversation link starting with https://.` };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return {
+      valid: false,
+      error: `That doesn't look like a complete URL. Example: ${provider.exampleUrl}`,
+    };
+  }
+
+  if (parsed.protocol !== 'https:') {
+    return {
+      valid: false,
+      error: 'Only secure https:// conversation links are allowed.',
+    };
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (!provider.allowedHosts.includes(host)) {
+    return {
+      valid: false,
+      error: `Please paste an official ${provider.name} link (${provider.allowedHosts.join(' or ')}).`,
+    };
+  }
+
+  return { valid: true, normalizedUrl: parsed.toString() };
+}
 
 export type QuickHelpActionId =
   | 'easy-english'
@@ -192,8 +247,7 @@ export function buildLessonAIPrompt(
   const code = ctx.codeContext?.trim();
 
   const lines: string[] = [
-    'I am a complete beginner learning Python Backend & Software Engineering (Day ' +
-      `${ctx.dayNumber} of 132).`,
+    `I am a complete beginner learning Python Backend & Software Engineering (Day ${ctx.dayNumber} of 132).`,
     `Subject: ${ctx.subjectLabel}`,
     `Chapter: ${ctx.chapter}`,
     `Today's Topic: ${ctx.topic}`,
@@ -225,6 +279,51 @@ export function buildLessonAIPrompt(
   lines.push('');
   lines.push(
     'Please keep the reply friendly, structured, and easy for a beginner to understand.'
+  );
+
+  return lines.join('\n');
+}
+
+/**
+ * Builds a concise, privacy-safe handoff summary for continuing in a NEW chat
+ * (e.g. when a previous conversation hit a provider usage limit).
+ * Never includes private diary notes, reflections, emails, passwords, or tokens.
+ */
+export function buildNewChatContextPrompt(
+  ctx: LessonAIContext,
+  lastActionId: QuickHelpActionId,
+  attemptedText = '',
+  completedTodayCount?: number,
+  totalTodayCount?: number
+): string {
+  const action =
+    QUICK_HELP_ACTIONS.find((a) => a.id === lastActionId) ?? QUICK_HELP_ACTIONS[0];
+  const mode = resolveAIHelpMode(ctx.subject, ctx.chapter, ctx.topic);
+  const attempted = attemptedText.trim();
+
+  const lines: string[] = [
+    'Continuing my learning session in a new chat (previous chat reached its limit or got long).',
+    `Level: Complete beginner learning Python Backend & Software Engineering (Day ${ctx.dayNumber} of 132).`,
+    `Subject: ${ctx.subjectLabel}`,
+    `Chapter: ${ctx.chapter}`,
+    `Topic: ${ctx.topic}`,
+    `Lesson Summary: ${ctx.explanation}`,
+  ];
+
+  if (ctx.taskSummary?.trim()) {
+    lines.push(`Problem / Task: ${ctx.taskSummary.trim()}`);
+  }
+  if (typeof completedTodayCount === 'number' && typeof totalTodayCount === 'number') {
+    lines.push(`Today's Lesson Progress: ${completedTodayCount} / ${totalTodayCount} tasks completed.`);
+  }
+  lines.push(`Previous Instruction: ${action.label}`);
+  if (attempted) {
+    lines.push(`What I tried / error / question: ${attempted.slice(0, 1000)}`);
+  }
+  lines.push('');
+  lines.push(`Guidance: ${MODE_FOCUS[mode]}`);
+  lines.push(
+    'Please pick up smoothly from here in very easy English without repeating basic introductions I already finished.'
   );
 
   return lines.join('\n');
@@ -265,7 +364,11 @@ export async function copyTextSafely(text: string): Promise<boolean> {
   }
 }
 
-export function openExternalAIProvider(provider: AIProvider): void {
+export function openUrlInNewTab(url: string): void {
   if (typeof window === 'undefined') return;
-  window.open(provider.url, '_blank', 'noopener,noreferrer');
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+export function openExternalAIProvider(provider: AIProvider): void {
+  openUrlInNewTab(provider.url);
 }
