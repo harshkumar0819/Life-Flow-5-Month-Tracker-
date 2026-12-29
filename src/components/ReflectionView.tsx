@@ -48,7 +48,7 @@ export function ReflectionView({
             <p className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-sage-dark">
               The Discipline Diary – 2027 · Shared With Daily Diary
             </p>
-            <h1 className="font-hand text-4xl font-bold text-[#3d352e] sm:text-5xl">
+            <h1 className="font-hand text-4xl font-bold text-[#39443a] sm:text-5xl">
               My Reflection
             </h1>
             <p className="text-sm text-ink-soft">
@@ -145,7 +145,7 @@ export function ReflectionView({
 
         {/* Recent Saved Reflections */}
         <section className="border-t border-beige pt-5 space-y-2.5">
-          <h2 className="font-hand text-2xl font-semibold text-[#3d352e]">
+          <h2 className="font-hand text-2xl font-semibold text-[#39443a]">
             Saved Notebook Reflections ({recentEntries.length})
           </h2>
           {recentEntries.length === 0 ? (
@@ -162,7 +162,7 @@ export function ReflectionView({
                     <button
                       type="button"
                       onClick={() => onSelectDate(d)}
-                      className="flex w-full flex-col gap-0.5 px-4 py-2.5 text-left transition hover:bg-[#eef2e8] sm:flex-row sm:items-baseline sm:justify-between sm:gap-3"
+                      className="flex w-full flex-col gap-0.5 px-4 py-2.5 text-left transition hover:bg-[#eff3ea] sm:flex-row sm:items-baseline sm:justify-between sm:gap-3"
                     >
                       <span className="shrink-0 font-mono text-[11px] font-medium text-sage-dark">
                         Day {p.dayNumber} · {formatShortDate(d)}

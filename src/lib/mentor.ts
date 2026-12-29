@@ -7,15 +7,15 @@ import { getChapterMasterySummary } from './mastery';
 
 export const DAILY_MENTOR_MESSAGES: readonly string[] = [
   "Your future skills are built by today's effort.",
-  'One small step today!',
-  'You are getting better every day.',
-  "Don't aim for perfect. Aim for progress.",
-  'Your future self will thank you.',
-  'Understand the concept. Solve it yourself. Then move forward.',
-  'One completed lesson is better than ten saved tutorials.',
-  "Don't chase perfect days. Build consistent learning habits.",
-  'Small honest progress every day beats rushed cramming.',
-  'Trace one tiny example on paper before writing code.',
+  'One page. One day. One step forward.',
+  'You are building your future.',
+  'Learn something today that you did not know yesterday.',
+  'Small progress is still progress.',
+  'You do not need to be perfect.',
+  'Keep your promise to yourself.',
+  'One step at a time — your diary is ready for you.',
+  'Progress matters more than perfection.',
+  "Yesterday's version of you is your competition.",
 ];
 
 export function getDailyMentorMessage(dayNumber: number): string {

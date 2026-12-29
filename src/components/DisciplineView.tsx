@@ -44,7 +44,7 @@ export function DisciplineView({ activeDate, state, onSelectDate }: DisciplineVi
           <p className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-sage-dark">
             The Discipline Diary – 2027 · Steady Habits
           </p>
-          <h1 className="font-hand text-4xl font-bold text-[#3d352e] sm:text-5xl">
+          <h1 className="font-hand text-4xl font-bold text-[#39443a] sm:text-5xl">
             My Discipline
           </h1>
           <p className="text-sm italic text-ink-soft">“{mentorLine}”</p>
@@ -52,8 +52,8 @@ export function DisciplineView({ activeDate, state, onSelectDate }: DisciplineVi
 
         {/* Gentle Comeback Note (never shames) */}
         {recovery && recovery.activeUnfinished.length > 0 && (
-          <div className="rounded-xl border border-[#dfbe96] bg-[#fcf5ea] px-4 py-3.5 text-xs text-[#7a5221] space-y-1.5">
-            <p className="font-semibold text-[#6b461a]">
+          <div className="rounded-xl border border-beige bg-[#f8f1e4] px-4 py-3.5 text-xs text-[#4f4331] space-y-1.5">
+            <p className="font-semibold text-[#2e3830]">
               Gentle Comeback Note
             </p>
             <p className="leading-relaxed">{recovery.gentleMessage}</p>
@@ -69,12 +69,12 @@ export function DisciplineView({ activeDate, state, onSelectDate }: DisciplineVi
 
         {/* Personal Best Records & Streak Strip */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl border border-sage/30 bg-[#eef2e8] p-4">
+          <div className="rounded-xl border border-sage/30 bg-[#eff3ea] p-4">
             <div className="flex items-center gap-1 text-[11px] text-sage-dark">
               <Flame className="h-3.5 w-3.5" />
               <span>Current Streak</span>
             </div>
-            <div className="mt-1 font-mono text-2xl font-semibold text-[#3d352e]">
+            <div className="mt-1 font-mono text-2xl font-semibold text-[#39443a]">
               {streak.currentStreak}d
             </div>
             <p className="text-[10.5px] text-ink-muted">Needs ≥70%/day</p>
@@ -113,7 +113,7 @@ export function DisciplineView({ activeDate, state, onSelectDate }: DisciplineVi
         {/* 132-Day Consistency Calendar (pure wrapping grid, zero horizontal scroll) */}
         <div className="space-y-3 rounded-xl border border-beige bg-sheet p-4 sm:p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="font-hand text-3xl font-semibold text-[#3d352e]">
+            <h2 className="font-hand text-3xl font-semibold text-[#39443a]">
               132-Day Consistency Calendar
             </h2>
             <div className="flex flex-wrap items-center gap-3 text-[11px] text-ink-muted">
@@ -137,7 +137,7 @@ export function DisciplineView({ activeDate, state, onSelectDate }: DisciplineVi
                 dp.percent >= 70
                   ? 'bg-sage-dark text-white border-sage-dark'
                   : dp.completed > 0
-                    ? 'bg-[#dde7d8] text-[#3d352e] border-[#a3b18a]'
+                    ? 'bg-[#e3ebdc] text-[#39443a] border-[#a3b18a]'
                     : 'bg-paper text-ink-muted border-beige';
               return (
                 <button
@@ -204,11 +204,11 @@ export function DisciplineView({ activeDate, state, onSelectDate }: DisciplineVi
         </div>
 
         {/* Milestone Rewards */}
-        <div className="rounded-xl border border-sage/25 bg-[#eef2e8] p-4 sm:p-5 space-y-3">
+        <div className="rounded-xl border border-sage/25 bg-[#eff3ea] p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Award className="h-4 w-4 text-sage-dark" />
-              <h2 className="font-hand text-2xl font-semibold text-[#3d352e]">
+              <h2 className="font-hand text-2xl font-semibold text-[#39443a]">
                 Milestone Rewards ({rewards.earnedBadges.length}/{rewards.allBadges.length})
               </h2>
             </div>

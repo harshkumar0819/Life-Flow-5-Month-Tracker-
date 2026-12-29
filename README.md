@@ -1,17 +1,21 @@
 Permanent Link which run on Vercel :
 https://life-flow-5-month-tracker.vercel.app/
 
-# The Level Up Journal — 2027
+# The Discipline Diary – 2027
 
-A calm, distraction-free, **132-day personal study diary** built for daily use from **4 January 2027 to 15 May 2027** (daily study limit: **5 hours 30 minutes**).
+A calm, distraction-free, **132-day personal handwritten study diary** built for daily use from **4 January 2027 to 15 May 2027** (daily study target: **5 hours 10 minutes**, max **5 hours 30 minutes**).
 
-Designed to feel like a warm paper journal rather than a crowded corporate dashboard — responsive on laptop, tablet, and mobile, PWA-ready, and backed by local caching with optional free-tier **Supabase** cross-device sync.
+Designed to feel like a warm ivory paper journal rather than a crowded corporate dashboard — responsive on laptop, tablet, and mobile, PWA-ready, and backed by instant `localStorage` caching with optional free-tier **Supabase** cross-device sync.
 
 ---
 
 ## What's Inside
 
-- **Daily Diary (Main Screen):** Programmatically generated pages for all 132 days (no manual duplicate files), day navigation (`Prev` / `Today` / `Next` + 132-day calendar index), main targets, working checkboxes for all 6 subjects, custom extra tasks, inline study timer & manual time recorder, energy tag, ruled notes area, and evening reflection.
+- **My Diary (Main Screen):** Programmatically generated pages for all 132 days (8 tasks/day, 310 min/day), chapter-wise sequential curriculum, **Do This Now** 7-step beginner guide, Focus Mode timer, study-time logger, Prev/Today/Next + 132-day calendar, weekly progress dots, notes, doubts, and evening reflection.
+- **My Growth (Analytics):** Daily, weekly, monthly, and all-time charts computed strictly from your actual saved progress and recorded study minutes.
+- **My Future Self:** Personal goals, vision, habits, and reflection letter synced safely with your diary.
+- **My Discipline:** Deterministic streaks (`>=70%/day`), longest streak, clickable 132-day consistency calendar, XP, milestone badges, and gentle comeback notes.
+- **My Reflection:** Dedicated view for your daily reflections and notes (shared directly with `My Diary` — zero duplicate storage).
 - **Learning Roadmap:** Five progressive months (Jan–May 2027) with real monthly progress, focus topics, linked projects, and clickable day ribbons.
 - **DSA Tracker:** Log problems, topic, difficulty, status (`Solved`, `Attempted`, `Needs Revision`), mistakes, links, and revision counts.
 - **English Communication:** Daily template (5 vocab, 10 phrases, 15m listening, 10–15m speaking, 5m sentences), saved word bank, phrasebook, and 19-week speaking & mock interview tracker.
@@ -19,7 +23,7 @@ Designed to feel like a warm paper journal rather than a crowded corporate dashb
 - **Real Project Tracker:** All 5 monthly portfolio projects (CLI Expense Tracker → Inventory Management System → Production-style REST API → Tested & Deployed Backend App → AI-Powered Real-World Application) with deliverables, features, testing checklists, bugs log, GitHub commits, README, screenshots & deployment tracking.
 - **Journal Progress (Analytics):** Daily, weekly, monthly, overall, subject-wise progress, DSA solved, project milestones, recorded study time, streaks, and a clickable 132-day consistency quilt — **strictly computed from your actual saved data**.
 - **AI Study Coach (Free / No API Key):** 6 copyable prompt builders (explain, revision quiz, debug code, interview practice, dynamic recovery plan using your actual missed tasks, and daily notes summary) with a one-click **Open ChatGPT** button.
-- **Sync, Backup & PWA:** Instant `localStorage` caching, manual JSON export/import backup, optional Supabase authentication + cloud sync, and an installable Progressive Web App shell.
+- **Sync, Backup & PWA:** Instant `localStorage` caching (`level_up_journal_2027_v1`), manual JSON export/import backup, optional Supabase authentication + field-level timestamped sync (supports unchecking and deletions across devices), and an installable Progressive Web App shell.
 
 ---
 

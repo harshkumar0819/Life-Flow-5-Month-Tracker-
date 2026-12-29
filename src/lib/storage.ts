@@ -142,6 +142,27 @@ export function normalizeJournalState(raw: unknown): JournalState {
       input.futureSelf && typeof input.futureSelf === 'object'
         ? { ...input.futureSelf }
         : undefined,
+    syncMeta:
+      input.syncMeta && typeof input.syncMeta === 'object'
+        ? {
+            taskToggles:
+              input.syncMeta.taskToggles && typeof input.syncMeta.taskToggles === 'object'
+                ? { ...input.syncMeta.taskToggles }
+                : undefined,
+            boolToggles:
+              input.syncMeta.boolToggles && typeof input.syncMeta.boolToggles === 'object'
+                ? { ...input.syncMeta.boolToggles }
+                : undefined,
+            tombstones:
+              input.syncMeta.tombstones && typeof input.syncMeta.tombstones === 'object'
+                ? { ...input.syncMeta.tombstones }
+                : undefined,
+            itemUpdatedAt:
+              input.syncMeta.itemUpdatedAt && typeof input.syncMeta.itemUpdatedAt === 'object'
+                ? { ...input.syncMeta.itemUpdatedAt }
+                : undefined,
+          }
+        : undefined,
     preferences: {
       ownerName:
         typeof input.preferences?.ownerName === 'string' ? input.preferences.ownerName : '',
@@ -168,6 +189,10 @@ export function normalizeJournalState(raw: unknown): JournalState {
       dailyCommitmentNote:
         typeof input.preferences?.dailyCommitmentNote === 'string'
           ? input.preferences.dailyCommitmentNote
+          : undefined,
+      pageTurnSound:
+        typeof input.preferences?.pageTurnSound === 'boolean'
+          ? input.preferences.pageTurnSound
           : undefined,
     },
   };

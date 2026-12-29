@@ -84,7 +84,7 @@ export function CareerReadinessView({
           <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-sage-dark">
             Product-Company Job Readiness · May 15, 2027
           </p>
-          <h1 className="mt-1 font-hand text-4xl font-bold text-[#3d352e] sm:text-5xl">
+          <h1 className="mt-1 font-hand text-4xl font-bold text-[#39443a] sm:text-5xl">
             Career Readiness &amp; Interview Prep
           </h1>
           <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">

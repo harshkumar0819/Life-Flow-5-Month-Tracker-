@@ -5,6 +5,15 @@ import { getRichBlenderLesson } from './blender';
 import { getSubjectChapter } from './chapters';
 import { EnglishVocabItem, getRichEnglishLesson } from './english';
 import { getDailyPracticeQuestions, TopicPracticeQuestion } from './practiceQuestions';
+import {
+  buildBlenderNotebookGuide,
+  buildDsaNotebookGuide,
+  buildEnglishNotebookGuide,
+  buildProjectNotebookGuide,
+  buildPythonNotebookGuide,
+  buildRevisionNotebookGuide,
+  NotebookGuide,
+} from './notebookGuides';
 import { getProjectDbSpec } from './projectDbChanges';
 import { STARTER_EXAMPLE_META, StarterExampleMeta } from './starterMeta';
 import {
@@ -93,6 +102,8 @@ export interface SubjectMissionCard {
   testYourself: string;
   /** Exact 7-step beginner Action Guide shown right at the top of Today's Diary */
   actionGuide: SimpleActionGuide;
+  /** Structured physical-notebook notes template for this exact day & subject */
+  notebookGuide: NotebookGuide;
   /** Optional extra lines (e.g. Git commands, English correction) */
   extraTip?: string;
 }
@@ -248,6 +259,14 @@ export function buildSubjectMissionCards(
             : lesson.expectedOutput),
         finishLabel: 'Mark Python Complete',
       },
+      notebookGuide: buildPythonNotebookGuide(
+        plan,
+        lesson,
+        starterCode,
+        STARTER_EXAMPLE_META[plan.dayNumber],
+        threeQuestions,
+        curatedQAs
+      ),
     },
     {
       subject: 'dsa',
@@ -296,6 +315,7 @@ export function buildSubjectMissionCards(
         checkResult: `Your code passes all sample tests. Target complexity: ${dsaGuide.complexity}`,
         finishLabel: 'Mark DSA Complete',
       },
+      notebookGuide: buildDsaNotebookGuide(plan, dsaGuide),
     },
     {
       subject: 'project',
@@ -365,6 +385,12 @@ export function buildSubjectMissionCards(
         checkResult: `${projectGuide.expectedResult} Database: ${projectDb.dbChange}`,
         finishLabel: 'Mark Project Complete',
       },
+      notebookGuide: buildProjectNotebookGuide(
+        plan,
+        projectGuide,
+        projectDb.dbChange,
+        projectDb.verify
+      ),
     },
     {
       subject: 'english',
@@ -440,6 +466,7 @@ export function buildSubjectMissionCards(
         checkResult: `Sentence fix: “${englishLesson.correctionWrong}” → “${englishLesson.correctionRight}”`,
         finishLabel: 'Mark English Complete',
       },
+      notebookGuide: buildEnglishNotebookGuide(englishLesson),
       extraTip: `Correction: “${englishLesson.correctionRight}”`,
     },
     {
@@ -499,6 +526,7 @@ export function buildSubjectMissionCards(
         checkResult: richBlender.selfCheck,
         finishLabel: 'Mark Blender Complete',
       },
+      notebookGuide: buildBlenderNotebookGuide(lesson, richBlender),
     },
     {
       subject: 'revision',
@@ -564,6 +592,13 @@ export function buildSubjectMissionCards(
         checkResult: 'Your latest commit appears on GitHub with a clear message and no secrets.',
         finishLabel: 'Mark Revision Complete',
       },
+      notebookGuide: buildRevisionNotebookGuide(
+        plan,
+        prevPlan,
+        getSimpleGitCommands(plan.dayNumber),
+        curatedQAs.map((item) => item.q),
+        curatedQAs
+      ),
       extraTip: `Git commands: ${getSimpleGitCommands(plan.dayNumber)}`,
     },
   ];

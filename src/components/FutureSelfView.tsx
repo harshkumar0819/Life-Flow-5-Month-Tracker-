@@ -23,7 +23,7 @@ export function FutureSelfView({
           <p className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-sage-dark">
             The Discipline Diary – 2027 · Personal Letter &amp; Vision
           </p>
-          <h1 className="font-hand text-4xl font-bold text-[#3d352e] sm:text-5xl">
+          <h1 className="font-hand text-4xl font-bold text-[#39443a] sm:text-5xl">
             My Future Self
           </h1>
           <p className="text-sm leading-relaxed text-ink-soft">
@@ -97,9 +97,9 @@ export function FutureSelfView({
             />
           </label>
 
-          <div className="rounded-xl border border-sage/25 bg-[#eef2e8] p-4 sm:p-5 space-y-2">
+          <div className="rounded-xl border border-sage/25 bg-[#eff3ea] p-4 sm:p-5 space-y-2">
             <label className="block space-y-1.5">
-              <span className="font-hand text-2xl font-semibold text-[#3d352e]">
+              <span className="font-hand text-2xl font-semibold text-[#39443a]">
                 Progress reflection letter to my future self
               </span>
               <textarea

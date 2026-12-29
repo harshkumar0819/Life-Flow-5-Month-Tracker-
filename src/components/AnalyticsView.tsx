@@ -56,12 +56,11 @@ interface AnalyticsViewProps {
 type PeriodTab = 'daily' | 'weekly' | 'monthly' | 'all' | 'rewards';
 
 const TOOLTIP_STYLE = {
-  backgroundColor: '#fdfaf2',
-  border: '1px solid #d7cab4',
+  backgroundColor: '#ffffff',
+  border: '1px solid #e7dccb',
   borderRadius: '8px',
   fontSize: '12px',
-  color: '#2a241d',
-  boxShadow: '0 8px 20px -10px rgba(48, 36, 22, 0.22)',
+  color: '#2e3830',
 };
 
 export function AnalyticsView({
@@ -236,7 +235,7 @@ export function AnalyticsView({
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={daily.bySubject} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e8dfd0" vertical={false} />
-                    <XAxis dataKey="name" tick={{ fill: '#554B43', fontSize: 12 }} axisLine={{ stroke: '#E8DDCB' }} tickLine={false} />
+                    <XAxis dataKey="name" tick={{ fill: '#39443A', fontSize: 12 }} axisLine={{ stroke: '#E8DCCB' }} tickLine={false} />
                     <YAxis allowDecimals={false} domain={[0, (max: number) => Math.max(2, max)]} tick={{ fill: '#847665', fontSize: 11 }} axisLine={false} tickLine={false} />
                     <Tooltip
                       contentStyle={TOOLTIP_STYLE}
@@ -412,14 +411,14 @@ export function AnalyticsView({
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={weekly.dailyBars} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e8dfd0" vertical={false} />
-                    <XAxis dataKey="day" tick={{ fill: '#554B43', fontSize: 12 }} axisLine={{ stroke: '#E8DDCB' }} tickLine={false} />
+                    <XAxis dataKey="day" tick={{ fill: '#39443A', fontSize: 12 }} axisLine={{ stroke: '#E8DCCB' }} tickLine={false} />
                     <YAxis allowDecimals={false} domain={[0, (max: number) => Math.max(8, max)]} tick={{ fill: '#847665', fontSize: 11 }} axisLine={false} tickLine={false} />
                     <Tooltip
                       contentStyle={TOOLTIP_STYLE}
                       formatter={(val, _name, item) => [`${val ?? 0} / ${item.payload.total} tasks`, 'Completed']}
                       labelFormatter={(_l, payload) => payload?.[0]?.payload?.label ?? ''}
                     />
-                    <Bar dataKey="completed" fill="#71865F" radius={[6, 6, 0, 0]} maxBarSize={42} />
+                    <Bar dataKey="completed" fill="#526B4B" radius={[6, 6, 0, 0]} maxBarSize={42} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -437,7 +436,7 @@ export function AnalyticsView({
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={weekly.subjects} layout="vertical" margin={{ top: 4, right: 20, left: 10, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e8dfd0" horizontal={false} />
-                    <XAxis type="number" domain={[0, 100]} tick={{ fill: '#6E665E', fontSize: 11 }} tickFormatter={(v) => `${v}%`} axisLine={{ stroke: '#E8DDCB' }} tickLine={false} />
+                    <XAxis type="number" domain={[0, 100]} tick={{ fill: '#687369', fontSize: 11 }} tickFormatter={(v) => `${v}%`} axisLine={{ stroke: '#E8DCCB' }} tickLine={false} />
                     <YAxis type="category" dataKey="name" width={62} tick={{ fill: '#2a241d', fontSize: 12 }} axisLine={false} tickLine={false} />
                     <Tooltip
                       contentStyle={TOOLTIP_STYLE}
@@ -504,9 +503,9 @@ export function AnalyticsView({
             </div>
 
             {/* Honest Weekly Learning Review */}
-            <section className="rounded-xl border border-sage/30 bg-[#eef2e8] p-5 space-y-3">
+            <section className="rounded-xl border border-sage/30 bg-[#eff3ea] p-5 space-y-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-hand text-3xl font-bold text-[#3d352e]">
+                <h2 className="font-hand text-3xl font-bold text-[#39443a]">
                   Week {weeklyReview.weekNumber} Learning Review
                 </h2>
                 <span className="font-mono text-[11px] text-sage-dark">
@@ -668,7 +667,7 @@ export function AnalyticsView({
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={monthly.weeklyLine} margin={{ top: 10, right: 16, left: -12, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e8dfd0" vertical={false} />
-                    <XAxis dataKey="week" tick={{ fill: '#554B43', fontSize: 12 }} axisLine={{ stroke: '#E8DDCB' }} tickLine={false} />
+                    <XAxis dataKey="week" tick={{ fill: '#39443A', fontSize: 12 }} axisLine={{ stroke: '#E8DCCB' }} tickLine={false} />
                     <YAxis domain={[0, 100]} tick={{ fill: '#847665', fontSize: 11 }} tickFormatter={(v) => `${v}%`} axisLine={false} tickLine={false} />
                     <Tooltip
                       contentStyle={TOOLTIP_STYLE}
@@ -677,9 +676,9 @@ export function AnalyticsView({
                     <Line
                       type="monotone"
                       dataKey="percent"
-                      stroke="#71865F"
+                      stroke="#526B4B"
                       strokeWidth={3}
-                      dot={{ r: 5, fill: '#71865F', stroke: '#FFFCF5', strokeWidth: 2 }}
+                      dot={{ r: 5, fill: '#344B35', stroke: '#FBF8F0', strokeWidth: 2 }}
                       activeDot={{ r: 7 }}
                     />
                   </LineChart>
@@ -694,7 +693,7 @@ export function AnalyticsView({
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={monthly.subjects} layout="vertical" margin={{ top: 4, right: 20, left: 10, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e8dfd0" horizontal={false} />
-                    <XAxis type="number" domain={[0, 100]} tick={{ fill: '#6E665E', fontSize: 11 }} tickFormatter={(v) => `${v}%`} axisLine={{ stroke: '#E8DDCB' }} tickLine={false} />
+                    <XAxis type="number" domain={[0, 100]} tick={{ fill: '#687369', fontSize: 11 }} tickFormatter={(v) => `${v}%`} axisLine={{ stroke: '#E8DCCB' }} tickLine={false} />
                     <YAxis type="category" dataKey="name" width={62} tick={{ fill: '#2a241d', fontSize: 12 }} axisLine={false} tickLine={false} />
                     <Tooltip
                       contentStyle={TOOLTIP_STYLE}
@@ -800,7 +799,7 @@ export function AnalyticsView({
             </div>
 
             {/* 5-Tier Honest Verification Breakdown */}
-            <div className="rounded-xl border border-sage/30 bg-[#eef2e8] p-5 space-y-3">
+            <div className="rounded-xl border border-sage/30 bg-[#eff3ea] p-5 space-y-3">
               <div>
                 <h2 className="font-serif text-xl text-ink">
                   Verified Mastery vs Checkbox Completion
@@ -871,13 +870,13 @@ export function AnalyticsView({
         {/* ==================== 5. REWARDS & ACHIEVEMENTS ==================== */}
         {periodTab === 'rewards' && (
           <div className="space-y-5">
-            <div className="rounded-xl border border-sage/35 bg-gradient-to-br from-[#eef2e8] to-[#f5f0e6] p-5 space-y-3">
+            <div className="rounded-xl border border-sage/30 bg-sage-soft p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-sage-dark">
                     Verified Progress Rewards (Zero Duplicates)
                   </p>
-                  <h2 className="mt-0.5 font-hand text-4xl font-bold text-[#3d352e]">
+                  <h2 className="mt-0.5 font-hand text-4xl font-bold text-[#39443a]">
                     Level {rewards.level} · {rewards.levelTitle}
                   </h2>
                 </div>

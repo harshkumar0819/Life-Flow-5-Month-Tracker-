@@ -7,9 +7,13 @@ import {
   DayEntry,
   DSAProblem,
   JournalState,
+  NotebookChecklistState,
   PhraseEntry,
   ProjectState,
+  SubjectKey,
+  SyncMeta,
   SyncStatus,
+  SyncTombstones,
   VocabEntry,
   WeeklyEnglishEntry,
 } from '../types/journal';
@@ -308,40 +312,103 @@ export function useJournal() {
     };
   }, [user, syncNow]);
 
-  // Listen to Supabase auth state changes
+  // Listen to Supabase auth state changes WITHOUT calling async DB operations inside the callback!
+  // Syncing is deferred to the separate useEffect below so Supabase's auth lock can never deadlock.
   useEffect(() => {
     const supabase = getSupabaseClient();
     if (!supabase) return;
+    let active = true;
 
-    supabase.auth.getSession().then(({ data }) => {
-      const sessionUser = data.session?.user ?? null;
-      setUser(sessionUser);
-      if (sessionUser) {
-        syncNow(sessionUser);
-      }
-    });
+    supabase.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          setSyncStatus('error');
+          setSyncError(error.message);
+          return;
+        }
+        setUser(data.session?.user ?? null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setSyncStatus('error');
+        setSyncError(err instanceof Error ? err.message : 'Unable to check authentication session.');
+      });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       const nextUser = session?.user ?? null;
       setUser(nextUser);
-      if (nextUser) {
-        syncNow(nextUser);
-      } else {
-        setSyncStatus('idle');
+      if (!nextUser) {
+        setSyncStatus((prev) => (prev === 'offline' ? 'offline' : 'idle'));
         setLastSyncedAt(null);
       }
     });
 
     return () => {
+      active = false;
       listener.subscription.unsubscribe();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Defer initial / post-auth sync until AFTER the auth callback has returned safely.
+  const lastAuthSyncedUserIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isSupabaseConfigured || !user) {
+      lastAuthSyncedUserIdRef.current = null;
+      return;
+    }
+    if (lastAuthSyncedUserIdRef.current === user.id) return;
+    lastAuthSyncedUserIdRef.current = user.id;
+
+    const timer = window.setTimeout(() => {
+      void syncNow(user);
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [user, syncNow]);
+
+  // Helper utilities for backward-compatible timestamped toggle/deletion sync metadata
+  const withTaskToggleMeta = (meta: SyncMeta | undefined, taskId: string, now: string): SyncMeta => ({
+    ...meta,
+    taskToggles: { ...(meta?.taskToggles ?? {}), [taskId]: now },
+  });
+
+  const withBoolToggleMeta = (meta: SyncMeta | undefined, key: string, now: string): SyncMeta => ({
+    ...meta,
+    boolToggles: { ...(meta?.boolToggles ?? {}), [key]: now },
+  });
+
+  const withItemUpdatedMeta = (
+    meta: SyncMeta | undefined,
+    collection: keyof SyncTombstones,
+    id: string,
+    now: string
+  ): SyncMeta => ({
+    ...meta,
+    itemUpdatedAt: { ...(meta?.itemUpdatedAt ?? {}), [`${collection}:${id}`]: now },
+  });
+
+  const withTombstoneMeta = (
+    meta: SyncMeta | undefined,
+    collection: keyof SyncTombstones,
+    id: string,
+    now: string
+  ): SyncMeta => ({
+    ...meta,
+    tombstones: {
+      ...(meta?.tombstones ?? {}),
+      [collection]: { ...(meta?.tombstones?.[collection] ?? {}), [id]: now },
+    },
+  });
 
   // ---------- Domain Actions ----------
 
   const toggleTask = useCallback(
     (taskId: string) => {
+      const now = new Date().toISOString();
       updateState((prev) => {
         const nextCompleted = { ...prev.completedTasks };
         if (nextCompleted[taskId]) {
@@ -349,7 +416,11 @@ export function useJournal() {
         } else {
           nextCompleted[taskId] = true;
         }
-        return { ...prev, completedTasks: nextCompleted };
+        return {
+          ...prev,
+          completedTasks: nextCompleted,
+          syncMeta: withTaskToggleMeta(prev.syncMeta, taskId, now),
+        };
       });
     },
     [updateState]
@@ -415,6 +486,7 @@ export function useJournal() {
               updatedAt: now,
             },
           },
+          syncMeta: withItemUpdatedMeta(prev.syncMeta, 'customTasks', newTask.id, now),
         };
       });
     },
@@ -439,6 +511,12 @@ export function useJournal() {
               updatedAt: now,
             },
           },
+          syncMeta: withTombstoneMeta(
+            withTaskToggleMeta(prev.syncMeta, taskId, now),
+            'customTasks',
+            taskId,
+            now
+          ),
         };
       });
     },
@@ -448,9 +526,12 @@ export function useJournal() {
   // DSA
   const addDSAProblem = useCallback(
     (problem: Omit<DSAProblem, 'id'>) => {
+      const now = new Date().toISOString();
+      const id = generateId('dsa');
       updateState((prev) => ({
         ...prev,
-        dsaProblems: [{ ...problem, id: generateId('dsa') }, ...prev.dsaProblems],
+        dsaProblems: [{ ...problem, id }, ...prev.dsaProblems],
+        syncMeta: withItemUpdatedMeta(prev.syncMeta, 'dsaProblems', id, now),
       }));
     },
     [updateState]
@@ -458,9 +539,11 @@ export function useJournal() {
 
   const updateDSAProblem = useCallback(
     (id: string, patch: Partial<DSAProblem>) => {
+      const now = new Date().toISOString();
       updateState((prev) => ({
         ...prev,
         dsaProblems: prev.dsaProblems.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+        syncMeta: withItemUpdatedMeta(prev.syncMeta, 'dsaProblems', id, now),
       }));
     },
     [updateState]
@@ -468,9 +551,11 @@ export function useJournal() {
 
   const deleteDSAProblem = useCallback(
     (id: string) => {
+      const now = new Date().toISOString();
       updateState((prev) => ({
         ...prev,
         dsaProblems: prev.dsaProblems.filter((p) => p.id !== id),
+        syncMeta: withTombstoneMeta(prev.syncMeta, 'dsaProblems', id, now),
       }));
     },
     [updateState]
@@ -479,9 +564,12 @@ export function useJournal() {
   // English
   const addVocab = useCallback(
     (entry: Omit<VocabEntry, 'id'>) => {
+      const now = new Date().toISOString();
+      const id = generateId('vocab');
       updateState((prev) => ({
         ...prev,
-        englishVocab: [{ ...entry, id: generateId('vocab') }, ...prev.englishVocab],
+        englishVocab: [{ ...entry, id }, ...prev.englishVocab],
+        syncMeta: withItemUpdatedMeta(prev.syncMeta, 'englishVocab', id, now),
       }));
     },
     [updateState]
@@ -489,9 +577,11 @@ export function useJournal() {
 
   const deleteVocab = useCallback(
     (id: string) => {
+      const now = new Date().toISOString();
       updateState((prev) => ({
         ...prev,
         englishVocab: prev.englishVocab.filter((v) => v.id !== id),
+        syncMeta: withTombstoneMeta(prev.syncMeta, 'englishVocab', id, now),
       }));
     },
     [updateState]
@@ -499,9 +589,12 @@ export function useJournal() {
 
   const addPhrase = useCallback(
     (entry: Omit<PhraseEntry, 'id'>) => {
+      const now = new Date().toISOString();
+      const id = generateId('phrase');
       updateState((prev) => ({
         ...prev,
-        englishPhrases: [{ ...entry, id: generateId('phrase') }, ...prev.englishPhrases],
+        englishPhrases: [{ ...entry, id }, ...prev.englishPhrases],
+        syncMeta: withItemUpdatedMeta(prev.syncMeta, 'englishPhrases', id, now),
       }));
     },
     [updateState]
@@ -509,9 +602,11 @@ export function useJournal() {
 
   const deletePhrase = useCallback(
     (id: string) => {
+      const now = new Date().toISOString();
       updateState((prev) => ({
         ...prev,
         englishPhrases: prev.englishPhrases.filter((p) => p.id !== id),
+        syncMeta: withTombstoneMeta(prev.syncMeta, 'englishPhrases', id, now),
       }));
     },
     [updateState]
@@ -543,6 +638,7 @@ export function useJournal() {
   // Blender
   const toggleBlenderMilestone = useCallback(
     (milestoneId: string) => {
+      const now = new Date().toISOString();
       updateState((prev) => {
         const current = prev.blenderMilestones[milestoneId] ?? { completed: false, notes: '' };
         return {
@@ -551,6 +647,7 @@ export function useJournal() {
             ...prev.blenderMilestones,
             [milestoneId]: { ...current, completed: !current.completed },
           },
+          syncMeta: withBoolToggleMeta(prev.syncMeta, `blender:${milestoneId}`, now),
         };
       });
     },
@@ -559,14 +656,20 @@ export function useJournal() {
 
   const updateBlenderMilestone = useCallback(
     (milestoneId: string, patch: { notes?: string; referenceUrl?: string; completed?: boolean }) => {
+      const now = new Date().toISOString();
       updateState((prev) => {
         const current = prev.blenderMilestones[milestoneId] ?? { completed: false, notes: '' };
+        const nextMeta =
+          patch.completed !== undefined
+            ? withBoolToggleMeta(prev.syncMeta, `blender:${milestoneId}`, now)
+            : prev.syncMeta;
         return {
           ...prev,
           blenderMilestones: {
             ...prev.blenderMilestones,
             [milestoneId]: { ...current, ...patch },
           },
+          syncMeta: nextMeta,
         };
       });
     },
@@ -575,6 +678,7 @@ export function useJournal() {
 
   const addBlenderMilestone = useCallback(
     (milestone: Omit<BlenderMilestone, 'id'>) => {
+      const now = new Date().toISOString();
       const id = generateId('bl-custom');
       updateState((prev) => ({
         ...prev,
@@ -583,23 +687,68 @@ export function useJournal() {
           ...prev.blenderMilestones,
           [id]: { completed: false, notes: '' },
         },
+        syncMeta: withItemUpdatedMeta(prev.syncMeta, 'blenderCustomMilestones', id, now),
       }));
     },
     [updateState]
   );
 
-  // Projects
+  // Projects (auto-diffs checklists, flags & bugs to stamp syncMeta cleanly!)
   const updateProject = useCallback(
     (projectId: string, updater: (current: ProjectState) => ProjectState) => {
+      const now = new Date().toISOString();
       updateState((prev) => {
         const current = prev.projects[projectId];
         if (!current) return prev;
+        const next = updater(current);
+        let meta = prev.syncMeta;
+
+        const diffBucket = (
+          bucket: 'del' | 'feat' | 'test',
+          prevItems: ProjectState['deliverables'],
+          nextItems: ProjectState['deliverables']
+        ) => {
+          const prevMap = new Map(prevItems.map((item) => [item.id, item.completed]));
+          for (const item of nextItems) {
+            if (prevMap.get(item.id) !== item.completed) {
+              meta = withBoolToggleMeta(meta, `proj:${projectId}:${bucket}:${item.id}`, now);
+            }
+          }
+        };
+        diffBucket('del', current.deliverables, next.deliverables);
+        diffBucket('feat', current.features, next.features);
+        diffBucket('test', current.tests, next.tests);
+
+        for (const flag of ['readmeDone', 'screenshotsDone', 'deployedDone'] as const) {
+          if (current[flag] !== next[flag]) {
+            meta = withBoolToggleMeta(meta, `proj:${projectId}:flag:${flag}`, now);
+          }
+        }
+
+        const prevBugMap = new Map(current.bugs.map((b) => [b.id, b]));
+        const nextBugIds = new Set(next.bugs.map((b) => b.id));
+        for (const b of current.bugs) {
+          if (!nextBugIds.has(b.id)) {
+            meta = withTombstoneMeta(meta, 'projectBugs', b.id, now);
+          }
+        }
+        for (const b of next.bugs) {
+          const old = prevBugMap.get(b.id);
+          if (!old || old.title !== b.title || old.note !== b.note) {
+            meta = withItemUpdatedMeta(meta, 'projectBugs', b.id, now);
+          }
+          if (!old || old.status !== b.status) {
+            meta = withBoolToggleMeta(meta, `proj:${projectId}:bug:${b.id}`, now);
+          }
+        }
+
         return {
           ...prev,
           projects: {
             ...prev.projects,
-            [projectId]: updater(current),
+            [projectId]: next,
           },
+          syncMeta: meta,
         };
       });
     },
@@ -609,12 +758,14 @@ export function useJournal() {
   // Assessments & Practice Scores
   const saveAssessment = useCallback(
     (record: AssessmentRecord) => {
+      const now = new Date().toISOString();
       updateState((prev) => ({
         ...prev,
         assessments: {
           ...(prev.assessments ?? {}),
           [record.id]: record,
         },
+        syncMeta: withItemUpdatedMeta(prev.syncMeta, 'assessments', record.id, now),
       }));
     },
     [updateState]
@@ -622,10 +773,15 @@ export function useJournal() {
 
   const deleteAssessment = useCallback(
     (id: string) => {
+      const now = new Date().toISOString();
       updateState((prev) => {
         const next = { ...(prev.assessments ?? {}) };
         delete next[id];
-        return { ...prev, assessments: next };
+        return {
+          ...prev,
+          assessments: next,
+          syncMeta: withTombstoneMeta(prev.syncMeta, 'assessments', id, now),
+        };
       });
     },
     [updateState]
@@ -633,12 +789,12 @@ export function useJournal() {
 
   const addJobApplication = useCallback(
     (app: Omit<NonNullable<JournalState['jobApplications']>[number], 'id'>) => {
+      const now = new Date().toISOString();
+      const id = generateId('job');
       updateState((prev) => ({
         ...prev,
-        jobApplications: [
-          { ...app, id: generateId('job') },
-          ...(prev.jobApplications ?? []),
-        ],
+        jobApplications: [{ ...app, id }, ...(prev.jobApplications ?? [])],
+        syncMeta: withItemUpdatedMeta(prev.syncMeta, 'jobApplications', id, now),
       }));
     },
     [updateState]
@@ -646,11 +802,13 @@ export function useJournal() {
 
   const updateJobApplication = useCallback(
     (id: string, patch: Partial<NonNullable<JournalState['jobApplications']>[number]>) => {
+      const now = new Date().toISOString();
       updateState((prev) => ({
         ...prev,
         jobApplications: (prev.jobApplications ?? []).map((a) =>
           a.id === id ? { ...a, ...patch } : a
         ),
+        syncMeta: withItemUpdatedMeta(prev.syncMeta, 'jobApplications', id, now),
       }));
     },
     [updateState]
@@ -658,9 +816,11 @@ export function useJournal() {
 
   const deleteJobApplication = useCallback(
     (id: string) => {
+      const now = new Date().toISOString();
       updateState((prev) => ({
         ...prev,
         jobApplications: (prev.jobApplications ?? []).filter((a) => a.id !== id),
+        syncMeta: withTombstoneMeta(prev.syncMeta, 'jobApplications', id, now),
       }));
     },
     [updateState]
@@ -668,11 +828,44 @@ export function useJournal() {
 
   const toggleCareerCheck = useCallback(
     (key: string) => {
+      const now = new Date().toISOString();
       updateState((prev) => {
         const next = { ...(prev.careerChecklist ?? {}) };
         if (next[key]) delete next[key];
         else next[key] = true;
-        return { ...prev, careerChecklist: next };
+        return {
+          ...prev,
+          careerChecklist: next,
+          syncMeta: withBoolToggleMeta(prev.syncMeta, `career:${key}`, now),
+        };
+      });
+    },
+    [updateState]
+  );
+
+  const toggleNotebookCheck = useCallback(
+    (date: string, subject: SubjectKey, item: keyof NotebookChecklistState) => {
+      const now = new Date().toISOString();
+      updateState((prev) => {
+        const current = prev.dayEntries[date] ?? createEmptyDayEntry();
+        const map = current.notebookChecklist ?? {};
+        const subjState = map[subject] ?? {};
+        const nextVal = !subjState[item];
+        const nextSubj: NotebookChecklistState = { ...subjState };
+        if (nextVal) nextSubj[item] = true;
+        else delete nextSubj[item];
+        return {
+          ...prev,
+          dayEntries: {
+            ...prev.dayEntries,
+            [date]: {
+              ...current,
+              notebookChecklist: { ...map, [subject]: nextSubj },
+              updatedAt: now,
+            },
+          },
+          syncMeta: withBoolToggleMeta(prev.syncMeta, `nb:${date}:${subject}:${item}`, now),
+        };
       });
     },
     [updateState]
@@ -780,6 +973,7 @@ export function useJournal() {
     updateJobApplication,
     deleteJobApplication,
     toggleCareerCheck,
+    toggleNotebookCheck,
     updateFutureSelf,
     updatePreferences,
     importStateJson,

@@ -24,7 +24,7 @@ export function ProgressRing({
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="#E8DDCB"
+          stroke="#EDE1CE"
           strokeWidth={strokeWidth}
         />
         <circle
@@ -32,7 +32,7 @@ export function ProgressRing({
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="#71865F"
+          stroke="#526B4B"
           strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeDasharray={circumference}

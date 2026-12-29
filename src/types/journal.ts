@@ -135,6 +135,15 @@ export type TaskConfirmation = 'completed' | 'partial' | 'not-completed';
 
 export type TeacherCheckIn = 'understood' | 'more-practice' | 'not-understood';
 
+export interface NotebookChecklistState {
+  definition?: boolean;
+  importantPoints?: boolean;
+  example?: boolean;
+  understood?: boolean;
+  ownExample?: boolean;
+  revisionQuestions?: boolean;
+}
+
 export interface ChapterMastery {
   theory?: boolean;
   practical?: boolean;
@@ -194,6 +203,8 @@ export interface DayEntry {
   outputConfirmed?: Partial<Record<SubjectKey, boolean>>;
   mentorReportConfirmed?: boolean;
   chapterMastery?: Partial<Record<SubjectKey, ChapterMastery>>;
+  /** Optional physical notebook checklist per subject (6 items; zero auto-XP). */
+  notebookChecklist?: Partial<Record<SubjectKey, NotebookChecklistState>>;
   energy?: 'calm' | 'focused' | 'stretched' | 'low';
   recordedMinutes: number;
   customTasks?: DailyTask[];
@@ -303,6 +314,8 @@ export interface JournalPreferences {
   startDateNote?: string;
   targetDateNote?: string;
   dailyCommitmentNote?: string;
+  /** Soft synthesized paper page-turn sound (OFF by default). */
+  pageTurnSound?: boolean;
 }
 
 export interface AssessmentRecord {
@@ -333,6 +346,29 @@ export interface FutureSelfJournal {
   updatedAt?: string;
 }
 
+export interface SyncTombstones {
+  dsaProblems?: Record<string, string>;
+  englishVocab?: Record<string, string>;
+  englishPhrases?: Record<string, string>;
+  customTasks?: Record<string, string>;
+  blenderCustomMilestones?: Record<string, string>;
+  projectBugs?: Record<string, string>;
+  jobApplications?: Record<string, string>;
+  assessments?: Record<string, string>;
+}
+
+/** Optional backward-compatible sync metadata stored inside existing jsonb state (zero schema changes). */
+export interface SyncMeta {
+  /** Last-write ISO timestamp per taskId in completedTasks (covers both checking AND unchecking). */
+  taskToggles?: Record<string, string>;
+  /** Last-write ISO timestamp per boolean toggle (project checklists, blender milestones, career checks, etc.). */
+  boolToggles?: Record<string, string>;
+  /** Deletion tombstones: collection -> recordId -> deletedAt ISO string. */
+  tombstones?: SyncTombstones;
+  /** Last-write ISO timestamp per record key (`collection:id`) for resolving delete vs recreate/edit. */
+  itemUpdatedAt?: Record<string, string>;
+}
+
 export interface JournalState {
   version: 1;
   updatedAt: string;
@@ -350,6 +386,8 @@ export interface JournalState {
   careerChecklist?: Record<string, boolean>;
   /** Optional handwritten goal journal ("My Future Self") — backward-compatible. */
   futureSelf?: FutureSelfJournal;
+  /** Optional timestamped toggle & deletion metadata for safe cross-device unchecking/deletes. */
+  syncMeta?: SyncMeta;
   preferences: JournalPreferences;
 }
 

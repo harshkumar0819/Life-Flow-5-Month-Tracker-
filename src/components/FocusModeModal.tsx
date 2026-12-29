@@ -36,15 +36,15 @@ export function FocusModeModal({
   cards,
   completedTasks,
   activeDate,
-  initialIndex = 0,
+  initialIndex,
   onClose,
   onCompleteCard,
 }: FocusModeModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   useDialogA11y({ open: isOpen, onClose, containerRef: panelRef });
 
-  const [index, setIndex] = useState(initialIndex);
-  const [secondsLeft, setSecondsLeft] = useState(() => (cards[initialIndex]?.plannedMinutes ?? 30) * 60);
+  const [index, setIndex] = useState(initialIndex ?? 0);
+  const [secondsLeft, setSecondsLeft] = useState(() => (cards[initialIndex ?? 0]?.plannedMinutes ?? 30) * 60);
   const [running, setRunning] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const advanceTimerRef = useRef<number | null>(null);
@@ -69,7 +69,12 @@ export function FocusModeModal({
     const firstPending = cards.findIndex((c) =>
       c.taskSuffixes.some((s) => !completedTasks[`${activeDate}:${s}`])
     );
-    const startIdx = firstPending >= 0 ? firstPending : initialIndex;
+    const startIdx =
+      initialIndex !== undefined
+        ? Math.min(cards.length - 1, Math.max(0, initialIndex))
+        : firstPending >= 0
+          ? firstPending
+          : 0;
     setIndex(startIdx);
     setSecondsLeft((cards[startIdx]?.plannedMinutes ?? 30) * 60);
     setRunning(false);
@@ -144,15 +149,15 @@ export function FocusModeModal({
     >
       <div
         ref={panelRef}
-        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-y-auto rounded-2xl border border-beige-strong bg-paper shadow-2xl"
+        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-y-auto rounded-2xl border border-beige-strong bg-paper"
       >
         {/* Top bar */}
-        <header className="flex items-center justify-between gap-2 border-b border-beige bg-[#f5f0e6] px-4 py-3.5 sm:px-6">
+        <header className="flex items-center justify-between gap-2 border-b border-beige bg-[#f5f4ec] px-4 py-3.5 sm:px-6">
           <div className="min-w-0">
             <p className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-sage-dark">
               Daily Focus Mode · Day {dayNumber} · {doneCount}/{cards.length} subjects done
             </p>
-            <h2 id="focus-mode-title" className="truncate font-hand text-3xl font-bold text-[#3d352e]">
+            <h2 id="focus-mode-title" className="truncate font-hand text-3xl font-bold text-[#39443a]">
               {card.title}
             </h2>
           </div>
@@ -194,12 +199,12 @@ export function FocusModeModal({
           </div>
 
           {/* Simple Focus Timer */}
-          <div className="flex flex-col items-center gap-3 rounded-xl border border-sage/30 bg-[#eef2e8] p-5 sm:flex-row sm:justify-between">
+          <div className="flex flex-col items-center gap-3 rounded-xl border border-sage/30 bg-[#eff3ea] p-5 sm:flex-row sm:justify-between">
             <div>
               <p className="font-mono text-[10.5px] uppercase tracking-wider text-sage-dark">
                 Focus Timer
               </p>
-              <div className="font-mono text-4xl font-semibold tracking-tight text-[#3d352e]">
+              <div className="font-mono text-4xl font-semibold tracking-tight text-[#39443a]">
                 {formatClock(secondsLeft)}
               </div>
               {secondsLeft === 0 && (
@@ -290,7 +295,7 @@ export function FocusModeModal({
         </div>
 
         {/* Footer actions */}
-        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-beige bg-[#f5f0e6] px-4 py-3.5 sm:px-6">
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-beige bg-[#f5f4ec] px-4 py-3.5 sm:px-6">
           <div className="flex gap-1.5">
             {cards.map((c, i) => {
               const d = c.taskSuffixes.every((s) => Boolean(completedTasks[`${activeDate}:${s}`]));

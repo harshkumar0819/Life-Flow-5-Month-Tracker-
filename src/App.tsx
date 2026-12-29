@@ -8,10 +8,12 @@ import {
   Calendar,
   ClipboardCheck,
   Code2,
+  Compass,
   FolderGit2,
   Map,
   Menu,
   MessageCircle,
+  PenLine,
   Settings2,
   Sparkles,
   X,
@@ -83,12 +85,12 @@ interface MenuEntry {
   icon: typeof BookOpen;
 }
 
-const PRIMARY_NAV: { id: NavTab; label: string }[] = [
-  { id: 'journal', label: 'My Diary' },
-  { id: 'analytics', label: 'My Growth' },
-  { id: 'future', label: 'My Future Self' },
-  { id: 'discipline', label: 'My Discipline' },
-  { id: 'reflection', label: 'My Reflection' },
+const PRIMARY_NAV: { id: NavTab; label: string; shortLabel: string; icon: typeof BookOpen }[] = [
+  { id: 'journal', label: 'My Diary', shortLabel: 'Diary', icon: BookOpen },
+  { id: 'analytics', label: 'My Growth', shortLabel: 'Growth', icon: BarChart3 },
+  { id: 'future', label: 'My Future Self', shortLabel: 'Future', icon: Compass },
+  { id: 'discipline', label: 'My Discipline', shortLabel: 'Discipline', icon: ClipboardCheck },
+  { id: 'reflection', label: 'My Reflection', shortLabel: 'Reflect', icon: PenLine },
 ];
 
 const MENU_ENTRIES: MenuEntry[] = [
@@ -113,9 +115,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>(() =>
     typeof window !== 'undefined' && window.location.hash === '#growth' ? 'analytics' : 'journal'
   );
-  const [showCover, setShowCover] = useState(() =>
-    typeof window !== 'undefined' && window.location.hash === '#growth' ? false : true
-  );
+  const [showCover, setShowCover] = useState(false);
   const [activeDate, setActiveDate] = useState<string>(() => getDefaultJournalDate());
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -263,7 +263,7 @@ export function App() {
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip flex flex-col">
       {/* Minimal Book Masthead — No Heavy Dashboard Tabs */}
-      <header className="sticky top-0 z-30 w-full border-b border-beige/80 bg-paper/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-30 w-full border-b border-beige bg-paper">
         <div className="mx-auto flex w-full max-w-[1000px] lg:max-w-[1080px] xl:max-w-[1140px] items-center justify-between gap-2 px-3 py-2.5 sm:px-6">
           <button
             type="button"
@@ -278,7 +278,7 @@ export function App() {
             <img
               src="/icon.svg"
               alt=""
-              className="h-7 w-7 shrink-0 rounded-md shadow-xs"
+              className="h-7 w-7 shrink-0 rounded-md"
             />
             <span className="truncate font-serif text-[16px] tracking-tight text-ink sm:text-[17px]">
               The Discipline Diary
@@ -308,35 +308,37 @@ export function App() {
           </div>
         </div>
 
-        {/* Calm 5-section diary navigation (wraps neatly on narrow screens — zero horizontal scroll) */}
+        {/* Paper bookmark tabs for desktop navigation (mobile uses comfortable bottom tabs) */}
         <nav
           aria-label="Primary diary navigation"
-          className="mx-auto flex w-full max-w-[1000px] lg:max-w-[1080px] xl:max-w-[1140px] flex-wrap items-center gap-1 border-t border-beige/60 px-3 py-1.5 sm:px-6"
+          className="mx-auto hidden w-full max-w-[1000px] lg:max-w-[1080px] xl:max-w-[1140px] flex-wrap items-end gap-1 border-t border-beige/80 px-6 pt-2 md:flex"
         >
           {PRIMARY_NAV.map((item) => {
+            const Icon = item.icon;
             const active = activeTab === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => handleNavigate(item.id)}
-                className={`min-h-[38px] rounded-full px-2.5 py-1.5 text-xs font-medium transition sm:min-h-[32px] sm:px-3 sm:py-1 ${
+                className={`diary-tab inline-flex min-h-[36px] items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium ${
                   active
-                    ? 'bg-sage-dark text-white'
-                    : 'text-ink-soft hover:bg-sage-soft/70 hover:text-sage-dark'
+                    ? 'diary-tab-active font-semibold'
+                    : 'text-ink-soft hover:bg-paper-deep hover:text-sage-dark'
                 }`}
               >
-                {item.label}
+                <Icon className="h-3.5 w-3.5" strokeWidth={active ? 2.2 : 1.7} />
+                <span>{item.label}</span>
               </button>
             );
           })}
         </nav>
       </header>
 
-      {/* Main Continuous Journal Column */}
+      {/* Main Continuous Journal Column (extra bottom padding on mobile for bottom nav) */}
       <main
-        className={`mx-auto w-full min-w-0 max-w-[1000px] lg:max-w-[1080px] xl:max-w-[1140px] flex-1 px-3 sm:px-6 ${
-          activeTab === 'journal' ? 'py-3 sm:py-5' : 'py-5 sm:py-8'
+        className={`mx-auto w-full min-w-0 max-w-[1000px] lg:max-w-[1080px] xl:max-w-[1140px] flex-1 px-3 pb-24 sm:px-6 md:pb-8 ${
+          activeTab === 'journal' ? 'pt-3 sm:pt-5' : 'pt-5 sm:pt-8'
         }`}
       >
         {activeTab !== 'journal' && (
@@ -375,10 +377,12 @@ export function App() {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onToggleTask={journal.toggleTask}
+            onToggleNotebookCheck={journal.toggleNotebookCheck}
             onUpdateDayEntry={journal.updateDayEntry}
             onAddRecordedMinutes={journal.addRecordedMinutes}
             onAddCustomTask={journal.addCustomTask}
             onRemoveCustomTask={journal.removeCustomTask}
+            onUpdatePreferences={journal.updatePreferences}
             onNavigateTab={handleNavigate}
           />
         )}
@@ -531,7 +535,7 @@ export function App() {
             id="journal-index-drawer"
             ref={menuDrawerRef}
             tabIndex={-1}
-            className="safe-bottom flex h-full w-full max-w-xs flex-col border-l border-beige bg-sheet shadow-2xl focus:outline-none animate-page-fade"
+            className="safe-bottom flex h-full w-full max-w-xs flex-col border-l border-beige bg-sheet focus:outline-none animate-page-fade"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-beige px-5 py-4">
@@ -629,6 +633,39 @@ export function App() {
           <span className="font-mono">4 Jan – 15 May 2027</span>
         </footer>
       )}
+
+      {/* Comfortable Mobile Bottom Navigation (hidden on md+ desktop) */}
+      <nav
+        aria-label="Mobile diary navigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-beige bg-sheet md:hidden"
+        style={{ paddingBottom: 'max(0.25rem, env(safe-area-inset-bottom))' }}
+      >
+        <div className="mx-auto grid max-w-[520px] grid-cols-5 px-1 pt-1">
+          {PRIMARY_NAV.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNavigate(item.id)}
+                className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10.5px] font-medium transition ${
+                  active ? 'text-sage-dark' : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <span
+                  className={`flex h-7 w-10 items-center justify-center rounded-full transition ${
+                    active ? 'bg-sage-soft' : ''
+                  }`}
+                >
+                  <Icon className="h-4 w-4" strokeWidth={active ? 2.2 : 1.7} />
+                </span>
+                <span className="truncate">{item.shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }

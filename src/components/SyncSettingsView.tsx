@@ -115,6 +115,8 @@ export function SyncSettingsView({
           setPassword('');
         }
       }
+    } catch (err) {
+      setAuthMessage(err instanceof Error ? err.message : 'Unable to reach Supabase authentication. Please try again.');
     } finally {
       setAuthBusy(false);
     }
@@ -123,8 +125,16 @@ export function SyncSettingsView({
   const handleSignOut = async () => {
     const supabase = getSupabaseClient();
     if (!supabase) return;
-    await supabase.auth.signOut();
-    setAuthMessage('Signed out. Your cached local copy stays safely on this device.');
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        setAuthMessage(error.message);
+        return;
+      }
+      setAuthMessage('Signed out. Your cached local copy stays safely on this device.');
+    } catch (err) {
+      setAuthMessage(err instanceof Error ? err.message : 'Could not sign out right now.');
+    }
   };
 
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {

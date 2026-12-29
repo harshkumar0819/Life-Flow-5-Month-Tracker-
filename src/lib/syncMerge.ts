@@ -10,6 +10,7 @@ import {
   FutureSelfJournal,
   JobApplication,
   JournalState,
+  NotebookChecklistState,
   ProjectBug,
   ProjectChecklistItem,
   ProjectState,
@@ -17,6 +18,8 @@ import {
   SectionLog,
   SpacedRevisionState,
   SubjectKey,
+  SyncMeta,
+  SyncTombstones,
   TaskConfirmation,
   TaskStatusFlag,
   TeacherCheckIn,
@@ -41,23 +44,6 @@ function pickText(newer: string | undefined, older: string | undefined): string 
   if (newer && newer.trim().length > 0) return newer;
   if (older && older.trim().length > 0) return older;
   return newer ?? older;
-}
-
-function mergeById<T extends { id: string }>(
-  newerList: T[] | undefined,
-  olderList: T[] | undefined,
-  mergeItem?: (newer: T, older: T) => T
-): T[] {
-  const map = new Map<string, T>();
-  for (const item of olderList ?? []) {
-    if (item && item.id) map.set(item.id, item);
-  }
-  for (const item of newerList ?? []) {
-    if (!item || !item.id) continue;
-    const prev = map.get(item.id);
-    map.set(item.id, prev && mergeItem ? mergeItem(item, prev) : item);
-  }
-  return Array.from(map.values());
 }
 
 const DSA_STATUS_RANK: Record<DSAProblem['status'], number> = {
@@ -138,10 +124,184 @@ function mergeChapterMastery(
   return out;
 }
 
+function mergeTimestampMap(
+  a: Record<string, string> | undefined,
+  b: Record<string, string> | undefined
+): Record<string, string> | undefined {
+  if (!a && !b) return undefined;
+  const out: Record<string, string> = {};
+  for (const key of new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])) {
+    const ta = parseTime(a?.[key]);
+    const tb = parseTime(b?.[key]);
+    if (ta === 0 && tb === 0) continue;
+    out[key] = ta >= tb ? a![key] : b![key];
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function mergeSyncMeta(
+  localMeta: SyncMeta | undefined,
+  remoteMeta: SyncMeta | undefined
+): SyncMeta | undefined {
+  if (!localMeta && !remoteMeta) return undefined;
+
+  const taskToggles = mergeTimestampMap(localMeta?.taskToggles, remoteMeta?.taskToggles);
+  const boolToggles = mergeTimestampMap(localMeta?.boolToggles, remoteMeta?.boolToggles);
+  const itemUpdatedAt = mergeTimestampMap(localMeta?.itemUpdatedAt, remoteMeta?.itemUpdatedAt);
+
+  let tombstones: SyncTombstones | undefined;
+  if (localMeta?.tombstones || remoteMeta?.tombstones) {
+    const keys: (keyof SyncTombstones)[] = [
+      'dsaProblems',
+      'englishVocab',
+      'englishPhrases',
+      'customTasks',
+      'blenderCustomMilestones',
+      'projectBugs',
+      'jobApplications',
+      'assessments',
+    ];
+    const out: SyncTombstones = {};
+    for (const k of keys) {
+      const m = mergeTimestampMap(localMeta?.tombstones?.[k], remoteMeta?.tombstones?.[k]);
+      if (m) out[k] = m;
+    }
+    if (Object.keys(out).length > 0) tombstones = out;
+  }
+
+  const merged: SyncMeta = {};
+  if (taskToggles) merged.taskToggles = taskToggles;
+  if (boolToggles) merged.boolToggles = boolToggles;
+  if (tombstones) merged.tombstones = tombstones;
+  if (itemUpdatedAt) merged.itemUpdatedAt = itemUpdatedAt;
+  return Object.keys(merged).length > 0 ? merged : undefined;
+}
+
+/**
+ * Resolves a boolean toggle between local and remote.
+ * - If neither side has a toggle timestamp → legacy OR union (never wipes old data).
+ * - If either side has a timestamp → latest timestamp wins (supports unchecking!).
+ */
+function mergeBoolWithMeta(
+  localVal: boolean | undefined,
+  remoteVal: boolean | undefined,
+  localTs: string | undefined,
+  remoteTs: string | undefined
+): boolean {
+  const lt = parseTime(localTs);
+  const rt = parseTime(remoteTs);
+  if (lt === 0 && rt === 0) return Boolean(localVal || remoteVal);
+  if (lt > rt) return Boolean(localVal);
+  if (rt > lt) return Boolean(remoteVal);
+  return Boolean(localVal);
+}
+
+/**
+ * Merges arrays of records by ID while honoring deletion tombstones and per-item timestamps.
+ * Legacy records without tombstones are always preserved.
+ */
+function mergeByIdWithTombstones<T extends { id: string }>(
+  localList: T[] | undefined,
+  remoteList: T[] | undefined,
+  collectionKey: keyof SyncTombstones,
+  mergedTombstones: Record<string, string> | undefined,
+  localItemTs: Record<string, string> | undefined,
+  remoteItemTs: Record<string, string> | undefined,
+  localIsNewerGlobal: boolean,
+  mergeItem?: (newer: T, older: T) => T
+): T[] {
+  const localMap = new Map<string, T>();
+  for (const item of localList ?? []) {
+    if (item?.id) localMap.set(item.id, item);
+  }
+  const remoteMap = new Map<string, T>();
+  for (const item of remoteList ?? []) {
+    if (item?.id) remoteMap.set(item.id, item);
+  }
+
+  const allIds = new Set([...remoteMap.keys(), ...localMap.keys()]);
+  const out: T[] = [];
+
+  for (const id of allIds) {
+    const l = localMap.get(id);
+    const r = remoteMap.get(id);
+    const tsKey = `${collectionKey}:${id}`;
+    const lt = parseTime(localItemTs?.[tsKey]);
+    const rt = parseTime(remoteItemTs?.[tsKey]);
+    const itemT = Math.max(lt, rt);
+    const delT = parseTime(mergedTombstones?.[id]);
+
+    // Deleted at or after the latest known update to this record → keep deleted!
+    if (delT > 0 && delT >= itemT) {
+      continue;
+    }
+
+    if (l && r) {
+      const lWins = lt !== rt ? lt > rt : localIsNewerGlobal;
+      const newer = lWins ? l : r;
+      const older = lWins ? r : l;
+      out.push(mergeItem ? mergeItem(newer, older) : newer);
+    } else if (l) {
+      out.push(l);
+    } else if (r) {
+      out.push(r);
+    }
+  }
+  return out;
+}
+
+function mergeNotebookChecklist(
+  date: string,
+  localMap: Partial<Record<SubjectKey, NotebookChecklistState>> | undefined,
+  remoteMap: Partial<Record<SubjectKey, NotebookChecklistState>> | undefined,
+  localBoolTs: Record<string, string> | undefined,
+  remoteBoolTs: Record<string, string> | undefined
+): Partial<Record<SubjectKey, NotebookChecklistState>> | undefined {
+  if (!localMap && !remoteMap) return undefined;
+  const itemKeys: (keyof NotebookChecklistState)[] = [
+    'definition',
+    'importantPoints',
+    'example',
+    'understood',
+    'ownExample',
+    'revisionQuestions',
+  ];
+  const subjects = new Set<SubjectKey>([
+    ...(Object.keys(localMap ?? {}) as SubjectKey[]),
+    ...(Object.keys(remoteMap ?? {}) as SubjectKey[]),
+  ]);
+  const out: Partial<Record<SubjectKey, NotebookChecklistState>> = {};
+  for (const subj of subjects) {
+    const merged: NotebookChecklistState = {};
+    let hasAny = false;
+    for (const k of itemKeys) {
+      const tsKey = `nb:${date}:${subj}:${k}`;
+      const val = mergeBoolWithMeta(
+        localMap?.[subj]?.[k],
+        remoteMap?.[subj]?.[k],
+        localBoolTs?.[tsKey],
+        remoteBoolTs?.[tsKey]
+      );
+      if (val) {
+        merged[k] = true;
+        hasAny = true;
+      }
+    }
+    if (hasAny) out[subj] = merged;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 function mergeDayEntry(
+  date: string,
   localEntry: DayEntry,
   remoteEntry: DayEntry,
-  mergedCompletedTasks: Record<string, boolean>
+  mergedCompletedTasks: Record<string, boolean>,
+  mergedTaskToggles: Record<string, string> | undefined,
+  mergedMeta: SyncMeta | undefined,
+  localMeta: SyncMeta | undefined,
+  remoteMeta: SyncMeta | undefined,
+  localIsNewerGlobal: boolean
 ): DayEntry {
   const localIsNewer = parseTime(localEntry.updatedAt) >= parseTime(remoteEntry.updatedAt);
   const newer = localIsNewer ? localEntry : remoteEntry;
@@ -159,6 +319,8 @@ function mergeDayEntry(
   for (const taskId of Object.keys(taskConfirmations)) {
     if (mergedCompletedTasks[taskId]) {
       taskConfirmations[taskId] = 'completed';
+    } else if (mergedTaskToggles?.[taskId] && taskConfirmations[taskId] === 'completed') {
+      taskConfirmations[taskId] = 'not-completed';
     }
   }
 
@@ -177,7 +339,15 @@ function mergeDayEntry(
     }
   }
 
-  const customTasks = mergeById<DailyTask>(newer.customTasks, older.customTasks);
+  const customTasks = mergeByIdWithTombstones<DailyTask>(
+    localEntry.customTasks,
+    remoteEntry.customTasks,
+    'customTasks',
+    mergedMeta?.tombstones?.customTasks,
+    localMeta?.itemUpdatedAt,
+    remoteMeta?.itemUpdatedAt,
+    localIsNewerGlobal
+  );
 
   let questionAttempts: Record<string, QuestionAttemptState> | undefined;
   if (older.questionAttempts || newer.questionAttempts) {
@@ -264,6 +434,13 @@ function mergeDayEntry(
     teacherCheckIns: Object.keys(teacherCheckIns).length > 0 ? teacherCheckIns : undefined,
     outputConfirmed: Object.keys(outputConfirmed).length > 0 ? outputConfirmed : undefined,
     chapterMastery: mergeChapterMastery(newer.chapterMastery, older.chapterMastery),
+    notebookChecklist: mergeNotebookChecklist(
+      date,
+      localEntry.notebookChecklist,
+      remoteEntry.notebookChecklist,
+      localMeta?.boolToggles,
+      remoteMeta?.boolToggles
+    ),
     questionAttempts,
     spacedRevisions,
     englishRubric,
@@ -275,38 +452,145 @@ function mergeDayEntry(
 }
 
 function mergeProjectChecklist(
-  newer: ProjectChecklistItem[],
-  older: ProjectChecklistItem[]
+  projectId: string,
+  bucket: 'del' | 'feat' | 'test',
+  localList: ProjectChecklistItem[],
+  remoteList: ProjectChecklistItem[],
+  localBoolTs: Record<string, string> | undefined,
+  remoteBoolTs: Record<string, string> | undefined,
+  localIsNewerGlobal: boolean
 ): ProjectChecklistItem[] {
-  return mergeById(newer, older, (n, o) => ({
-    ...o,
-    ...n,
-    completed: Boolean(n.completed || o.completed),
-  }));
+  const localMap = new Map(localList.map((item) => [item.id, item]));
+  const remoteMap = new Map(remoteList.map((item) => [item.id, item]));
+  const out: ProjectChecklistItem[] = [];
+  for (const id of new Set([...remoteMap.keys(), ...localMap.keys()])) {
+    const l = localMap.get(id);
+    const r = remoteMap.get(id);
+    if (l && r) {
+      const tsKey = `proj:${projectId}:${bucket}:${id}`;
+      const completed = mergeBoolWithMeta(
+        l.completed,
+        r.completed,
+        localBoolTs?.[tsKey],
+        remoteBoolTs?.[tsKey]
+      );
+      out.push({ ...(localIsNewerGlobal ? r : l), ...(localIsNewerGlobal ? l : r), completed });
+    } else if (l || r) {
+      out.push((l ?? r)!);
+    }
+  }
+  return out;
 }
 
-function mergeProjectBugs(newer: ProjectBug[], older: ProjectBug[]): ProjectBug[] {
-  return mergeById(newer, older, (n, o) => ({
-    ...o,
-    ...n,
-    status: n.status === 'fixed' || o.status === 'fixed' ? 'fixed' : 'open',
-    note: pickText(n.note, o.note),
-  }));
+function mergeProjectBugs(
+  projectId: string,
+  localBugs: ProjectBug[],
+  remoteBugs: ProjectBug[],
+  mergedMeta: SyncMeta | undefined,
+  localMeta: SyncMeta | undefined,
+  remoteMeta: SyncMeta | undefined,
+  localIsNewerGlobal: boolean
+): ProjectBug[] {
+  return mergeByIdWithTombstones(
+    localBugs,
+    remoteBugs,
+    'projectBugs',
+    mergedMeta?.tombstones?.projectBugs,
+    localMeta?.itemUpdatedAt,
+    remoteMeta?.itemUpdatedAt,
+    localIsNewerGlobal,
+    (n, o) => {
+      const lBug = localBugs.find((b) => b.id === n.id);
+      const rBug = remoteBugs.find((b) => b.id === n.id);
+      const tsKey = `proj:${projectId}:bug:${n.id}`;
+      const fixed = mergeBoolWithMeta(
+        lBug?.status === 'fixed',
+        rBug?.status === 'fixed',
+        localMeta?.boolToggles?.[tsKey],
+        remoteMeta?.boolToggles?.[tsKey]
+      );
+      return {
+        ...o,
+        ...n,
+        status: fixed ? 'fixed' : 'open',
+        note: pickText(n.note, o.note),
+      };
+    }
+  );
 }
 
-function mergeProjectState(newer: ProjectState, older: ProjectState): ProjectState {
+function mergeProjectState(
+  projectId: string,
+  localProj: ProjectState,
+  remoteProj: ProjectState,
+  mergedMeta: SyncMeta | undefined,
+  localMeta: SyncMeta | undefined,
+  remoteMeta: SyncMeta | undefined,
+  localIsNewerGlobal: boolean
+): ProjectState {
+  const newer = localIsNewerGlobal ? localProj : remoteProj;
+  const older = localIsNewerGlobal ? remoteProj : localProj;
+  const lb = localMeta?.boolToggles;
+  const rb = remoteMeta?.boolToggles;
   return {
-    deliverables: mergeProjectChecklist(newer.deliverables, older.deliverables),
-    features: mergeProjectChecklist(newer.features, older.features),
-    tests: mergeProjectChecklist(newer.tests, older.tests),
-    bugs: mergeProjectBugs(newer.bugs, older.bugs),
+    deliverables: mergeProjectChecklist(
+      projectId,
+      'del',
+      localProj.deliverables,
+      remoteProj.deliverables,
+      lb,
+      rb,
+      localIsNewerGlobal
+    ),
+    features: mergeProjectChecklist(
+      projectId,
+      'feat',
+      localProj.features,
+      remoteProj.features,
+      lb,
+      rb,
+      localIsNewerGlobal
+    ),
+    tests: mergeProjectChecklist(
+      projectId,
+      'test',
+      localProj.tests,
+      remoteProj.tests,
+      lb,
+      rb,
+      localIsNewerGlobal
+    ),
+    bugs: mergeProjectBugs(
+      projectId,
+      localProj.bugs,
+      remoteProj.bugs,
+      mergedMeta,
+      localMeta,
+      remoteMeta,
+      localIsNewerGlobal
+    ),
     githubUrl: pickText(newer.githubUrl, older.githubUrl) ?? '',
     deploymentUrl: pickText(newer.deploymentUrl, older.deploymentUrl) ?? '',
     commitsCount: Math.max(older.commitsCount || 0, newer.commitsCount || 0),
     commitNotes: pickText(newer.commitNotes, older.commitNotes) ?? '',
-    readmeDone: Boolean(older.readmeDone || newer.readmeDone),
-    screenshotsDone: Boolean(older.screenshotsDone || newer.screenshotsDone),
-    deployedDone: Boolean(older.deployedDone || newer.deployedDone),
+    readmeDone: mergeBoolWithMeta(
+      localProj.readmeDone,
+      remoteProj.readmeDone,
+      lb?.[`proj:${projectId}:flag:readmeDone`],
+      rb?.[`proj:${projectId}:flag:readmeDone`]
+    ),
+    screenshotsDone: mergeBoolWithMeta(
+      localProj.screenshotsDone,
+      remoteProj.screenshotsDone,
+      lb?.[`proj:${projectId}:flag:screenshotsDone`],
+      rb?.[`proj:${projectId}:flag:screenshotsDone`]
+    ),
+    deployedDone: mergeBoolWithMeta(
+      localProj.deployedDone,
+      remoteProj.deployedDone,
+      lb?.[`proj:${projectId}:flag:deployedDone`],
+      rb?.[`proj:${projectId}:flag:deployedDone`]
+    ),
     notes: pickText(newer.notes, older.notes) ?? '',
   };
 }
@@ -356,14 +640,23 @@ export function mergeJournalStates(
   const localIsNewer = parseTime(local.updatedAt) >= parseTime(remote.updatedAt);
   const newer = localIsNewer ? local : remote;
   const older = localIsNewer ? remote : local;
+  const syncMeta = mergeSyncMeta(local.syncMeta, remote.syncMeta);
 
-  // 1. completedTasks: union — if either device completed a task, preserve it.
+  // 1. completedTasks: timestamp-aware toggle merge (supports unchecking!),
+  // falling back to legacy OR union when neither side has a toggle timestamp.
   const completedTasks: Record<string, boolean> = {};
   for (const key of new Set([
     ...Object.keys(local.completedTasks ?? {}),
     ...Object.keys(remote.completedTasks ?? {}),
+    ...Object.keys(syncMeta?.taskToggles ?? {}),
   ])) {
-    if (local.completedTasks?.[key] || remote.completedTasks?.[key]) {
+    const isDone = mergeBoolWithMeta(
+      Boolean(local.completedTasks?.[key]),
+      Boolean(remote.completedTasks?.[key]),
+      local.syncMeta?.taskToggles?.[key],
+      remote.syncMeta?.taskToggles?.[key]
+    );
+    if (isDone) {
       completedTasks[key] = true;
     }
   }
@@ -378,18 +671,76 @@ export function mergeJournalStates(
     const l = local.dayEntries?.[date];
     const r = remote.dayEntries?.[date];
     if (l && r) {
-      dayEntries[date] = mergeDayEntry(l, r, completedTasks);
-    } else if (l) {
-      dayEntries[date] = l;
-    } else if (r) {
-      dayEntries[date] = r;
+      dayEntries[date] = mergeDayEntry(
+        date,
+        l,
+        r,
+        completedTasks,
+        syncMeta?.taskToggles,
+        syncMeta,
+        local.syncMeta,
+        remote.syncMeta,
+        localIsNewer
+      );
+    } else if (l || r) {
+      const only = (l ?? r)!;
+      const filteredCustomTasks = mergeByIdWithTombstones<DailyTask>(
+        l?.customTasks,
+        r?.customTasks,
+        'customTasks',
+        syncMeta?.tombstones?.customTasks,
+        local.syncMeta?.itemUpdatedAt,
+        remote.syncMeta?.itemUpdatedAt,
+        localIsNewer
+      );
+      let nextConfirmations = only.taskConfirmations;
+      if (only.taskConfirmations) {
+        nextConfirmations = { ...only.taskConfirmations };
+        for (const taskId of Object.keys(nextConfirmations)) {
+          if (completedTasks[taskId]) {
+            nextConfirmations[taskId] = 'completed';
+          } else if (syncMeta?.taskToggles?.[taskId] && nextConfirmations[taskId] === 'completed') {
+            nextConfirmations[taskId] = 'not-completed';
+          }
+        }
+      }
+      dayEntries[date] = {
+        ...only,
+        customTasks: filteredCustomTasks.length > 0 ? filteredCustomTasks : undefined,
+        taskConfirmations: nextConfirmations,
+      };
     }
   }
 
-  // 3. DSA, English, Blender
-  const dsaProblems = mergeById(newer.dsaProblems, older.dsaProblems, mergeDSAProblem);
-  const englishVocab = mergeById(newer.englishVocab, older.englishVocab);
-  const englishPhrases = mergeById(newer.englishPhrases, older.englishPhrases);
+  // 3. DSA, English, Blender (with deletion tombstones!)
+  const dsaProblems = mergeByIdWithTombstones(
+    local.dsaProblems,
+    remote.dsaProblems,
+    'dsaProblems',
+    syncMeta?.tombstones?.dsaProblems,
+    local.syncMeta?.itemUpdatedAt,
+    remote.syncMeta?.itemUpdatedAt,
+    localIsNewer,
+    mergeDSAProblem
+  );
+  const englishVocab = mergeByIdWithTombstones(
+    local.englishVocab,
+    remote.englishVocab,
+    'englishVocab',
+    syncMeta?.tombstones?.englishVocab,
+    local.syncMeta?.itemUpdatedAt,
+    remote.syncMeta?.itemUpdatedAt,
+    localIsNewer
+  );
+  const englishPhrases = mergeByIdWithTombstones(
+    local.englishPhrases,
+    remote.englishPhrases,
+    'englishPhrases',
+    syncMeta?.tombstones?.englishPhrases,
+    local.syncMeta?.itemUpdatedAt,
+    remote.syncMeta?.itemUpdatedAt,
+    localIsNewer
+  );
 
   const englishWeekly: Record<string, WeeklyEnglishEntry> = {};
   for (const weekKey of new Set([
@@ -417,42 +768,67 @@ export function mergeJournalStates(
 
   const blenderMilestones: JournalState['blenderMilestones'] = {};
   for (const mKey of new Set([
-    ...Object.keys(older.blenderMilestones ?? {}),
-    ...Object.keys(newer.blenderMilestones ?? {}),
+    ...Object.keys(local.blenderMilestones ?? {}),
+    ...Object.keys(remote.blenderMilestones ?? {}),
   ])) {
-    const o = older.blenderMilestones?.[mKey];
-    const n = newer.blenderMilestones?.[mKey];
-    if (n && o) {
+    const l = local.blenderMilestones?.[mKey];
+    const r = remote.blenderMilestones?.[mKey];
+    if (l && r) {
+      const tsKey = `blender:${mKey}`;
       blenderMilestones[mKey] = {
-        completed: Boolean(n.completed || o.completed),
-        notes: pickText(n.notes, o.notes) ?? '',
-        referenceUrl: pickText(n.referenceUrl, o.referenceUrl),
+        completed: mergeBoolWithMeta(
+          l.completed,
+          r.completed,
+          local.syncMeta?.boolToggles?.[tsKey],
+          remote.syncMeta?.boolToggles?.[tsKey]
+        ),
+        notes: pickText(localIsNewer ? l.notes : r.notes, localIsNewer ? r.notes : l.notes) ?? '',
+        referenceUrl: pickText(
+          localIsNewer ? l.referenceUrl : r.referenceUrl,
+          localIsNewer ? r.referenceUrl : l.referenceUrl
+        ),
       };
     } else {
-      blenderMilestones[mKey] = (n ?? o)!;
+      blenderMilestones[mKey] = (l ?? r)!;
     }
   }
 
-  const blenderCustomMilestones = mergeById<BlenderMilestone>(
-    newer.blenderCustomMilestones,
-    older.blenderCustomMilestones
+  const blenderCustomMilestones = mergeByIdWithTombstones<BlenderMilestone>(
+    local.blenderCustomMilestones,
+    remote.blenderCustomMilestones,
+    'blenderCustomMilestones',
+    syncMeta?.tombstones?.blenderCustomMilestones,
+    local.syncMeta?.itemUpdatedAt,
+    remote.syncMeta?.itemUpdatedAt,
+    localIsNewer
   );
 
-  // 4. Projects
+  // 4. Projects (timestamp-aware checklists + bug tombstones)
   const projects: Record<string, ProjectState> = {};
   const projectIds = new Set([
     ...PROJECT_DEFINITIONS.map((p) => p.id),
-    ...Object.keys(older.projects ?? {}),
-    ...Object.keys(newer.projects ?? {}),
+    ...Object.keys(local.projects ?? {}),
+    ...Object.keys(remote.projects ?? {}),
   ]);
   for (const pid of projectIds) {
-    const o = older.projects?.[pid];
-    const n = newer.projects?.[pid];
-    if (n && o) projects[pid] = mergeProjectState(n, o);
-    else if (n || o) projects[pid] = (n ?? o)!;
+    const l = local.projects?.[pid];
+    const r = remote.projects?.[pid];
+    if (l && r) {
+      projects[pid] = mergeProjectState(
+        pid,
+        l,
+        r,
+        syncMeta,
+        local.syncMeta,
+        remote.syncMeta,
+        localIsNewer
+      );
+    } else if (l || r) {
+      projects[pid] = (l ?? r)!;
+    }
   }
 
-  // 5. Assessments: keep newer record per assessment ID
+  // 5. Assessments: keep newer record per assessment ID, honoring deletion tombstones
   const assessments: Record<string, AssessmentRecord> = {};
   for (const id of new Set([
     ...Object.keys(local.assessments ?? {}),
@@ -460,6 +836,9 @@ export function mergeJournalStates(
   ])) {
     const l = local.assessments?.[id];
     const r = remote.assessments?.[id];
+    const maxItemT = Math.max(parseTime(l?.completedAt), parseTime(r?.completedAt));
+    const delT = parseTime(syncMeta?.tombstones?.assessments?.[id]);
+    if (delT > 0 && delT >= maxItemT) continue;
     if (l && r) {
       assessments[id] = parseTime(l.completedAt) >= parseTime(r.completedAt) ? l : r;
     } else {
@@ -468,17 +847,35 @@ export function mergeJournalStates(
   }
 
   // 6. Job applications & career checklist
-  const jobApplications = mergeById<JobApplication>(
-    newer.jobApplications,
-    older.jobApplications
+  const jobApplications = mergeByIdWithTombstones<JobApplication>(
+    local.jobApplications,
+    remote.jobApplications,
+    'jobApplications',
+    syncMeta?.tombstones?.jobApplications,
+    local.syncMeta?.itemUpdatedAt,
+    remote.syncMeta?.itemUpdatedAt,
+    localIsNewer
   );
 
   const careerChecklist: Record<string, boolean> = {};
   for (const k of new Set([
     ...Object.keys(local.careerChecklist ?? {}),
     ...Object.keys(remote.careerChecklist ?? {}),
+    ...Object.keys(local.syncMeta?.boolToggles ?? {})
+      .filter((bk) => bk.startsWith('career:'))
+      .map((bk) => bk.slice('career:'.length)),
+    ...Object.keys(remote.syncMeta?.boolToggles ?? {})
+      .filter((bk) => bk.startsWith('career:'))
+      .map((bk) => bk.slice('career:'.length)),
   ])) {
-    if (local.careerChecklist?.[k] || remote.careerChecklist?.[k]) {
+    const tsKey = `career:${k}`;
+    const checked = mergeBoolWithMeta(
+      Boolean(local.careerChecklist?.[k]),
+      Boolean(remote.careerChecklist?.[k]),
+      local.syncMeta?.boolToggles?.[tsKey],
+      remote.syncMeta?.boolToggles?.[tsKey]
+    );
+    if (checked) {
       careerChecklist[k] = true;
     }
   }
@@ -537,6 +934,7 @@ export function mergeJournalStates(
     jobApplications,
     careerChecklist,
     futureSelf,
+    syncMeta,
     preferences,
   };
 

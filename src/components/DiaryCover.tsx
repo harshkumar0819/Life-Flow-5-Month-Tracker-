@@ -55,82 +55,26 @@ export function DiaryCover({
       {/* Personal Handwritten Notebook Cover */}
       <section
         aria-label="The Discipline Diary 2027 cover"
-        className="notebook-book relative w-full min-w-0 overflow-hidden rounded-2xl border border-[#dfd3be] bg-[#fffdf7] px-4 py-7 sm:px-10 sm:py-10"
-        style={{
-          backgroundImage:
-            'radial-gradient(rgba(130, 114, 92, 0.08) 1px, transparent 1px)',
-          backgroundSize: '20px 20px',
-        }}
+        className="notebook-book relative w-full min-w-0 rounded-2xl bg-[#ffffff] px-5 py-7 sm:px-10 sm:py-10"
       >
-        {/* Soft pastel tape / ribbon tab */}
-        <div
-          aria-hidden="true"
-          className="absolute right-7 top-0 h-12 w-7 rounded-b bg-[#a3b18a]/85 shadow-sm sm:right-12"
-          style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%)' }}
-        />
-
-        {/* Delicate Inner Frame */}
-        <div className="relative min-w-0 rounded-xl border border-[#d8c3a5]/85 bg-[#fffcf5]/92 px-4 py-6 sm:px-8 sm:py-9">
-          {/* Hand-drawn Corner Stars & Botanical Sprig (SVG) */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 80 80"
-            className="pointer-events-none absolute left-3 top-3 h-12 w-12 text-sage/55 sm:h-14 sm:w-14"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M12 64 C22 44, 34 28, 56 16" />
-            <path d="M24 44 C18 36, 22 26, 30 28 C28 36, 26 40, 24 44 Z" fill="currentColor" fillOpacity="0.18" />
-            <path d="M38 30 C44 22, 54 24, 52 32 C46 34, 42 32, 38 30 Z" fill="currentColor" fillOpacity="0.18" />
-            <path d="M20 56 C30 52, 36 56, 32 64 C24 64, 22 60, 20 56 Z" fill="currentColor" fillOpacity="0.14" />
-          </svg>
-
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 48 48"
-            className="pointer-events-none absolute right-4 top-4 h-8 w-8 text-[#b5cde0]"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-          >
-            <path d="M24 8 L24 40 M8 24 L40 24 M14 14 L34 34 M34 14 L14 34" opacity="0.55" />
-            <circle cx="24" cy="24" r="3" fill="currentColor" fillOpacity="0.45" />
-          </svg>
-
+        <div className="relative min-w-0 space-y-6">
           {/* Top Title Block */}
           <div className="text-center">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c5d7e3] bg-pastel-blue/70 px-3.5 py-1 text-xs font-medium text-pastel-blue-ink">
-              Personal Study Notebook · {TOTAL_PROGRAM_DAYS} Daily Pages
+            <span className="inline-flex items-center rounded-full border border-[#bfd6e4] bg-pastel-blue px-3.5 py-1 text-xs font-medium text-pastel-blue-ink">
+              Personal Study Diary · {TOTAL_PROGRAM_DAYS} Daily Pages
             </span>
 
-            <h1 className="mt-4 break-words font-hand text-4xl font-bold leading-[1.04] text-[#2d3d2f] sm:text-6xl">
+            <h1 className="mt-4 break-words font-hand text-5xl font-bold leading-[1.04] text-[#2e3830] sm:text-6xl">
               The Discipline Diary
             </h1>
 
             <p className="mt-1.5 font-hand text-2xl font-semibold text-sage-dark sm:text-3xl">
-              2027 · A Quiet Daily Study Notebook
+              2027 · One step at a time
             </p>
-
-            {/* Hand-drawn underline divider */}
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 240 16"
-              className="mx-auto mt-2 h-4 w-full max-w-[192px] text-[#a8bba4]"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            >
-              <path d="M6 10 Q60 2, 120 9 T234 7" />
-            </svg>
           </div>
 
           {/* Editable Personal Information Area */}
-          <div className="mt-6 rounded-xl border border-beige bg-[#f5f0e6]/88 p-4 sm:p-5 space-y-3">
+          <div className="mt-6 rounded-xl border border-beige bg-[#f5f4ec]/90 p-4 sm:p-5 space-y-3">
             <p className="font-hand text-2xl font-semibold text-[#5f4d3b]">
               This journal belongs to me
             </p>
@@ -188,7 +132,7 @@ export function DiaryCover({
           </div>
 
           {/* Five-Month Hand-Drawn Journey Path */}
-          <div className="mt-6 rounded-xl border border-sage/25 bg-[#eef2e8]/85 p-4">
+          <div className="mt-6 rounded-xl border border-sage/25 bg-[#eff3ea]/90 p-4">
             <div className="flex items-center justify-between text-xs">
               <span className="font-hand text-xl font-semibold text-sage-dark">
                 My Five-Month Journey
@@ -223,8 +167,8 @@ export function DiaryCover({
                       cx={node.x}
                       cy={node.y}
                       r="17"
-                      fill={done ? '#71865F' : mp.percent > 0 ? '#A3B18A' : '#FFFCF5'}
-                      stroke="#71865F"
+                      fill={done ? '#455C3E' : mp.percent > 0 ? '#93AB89' : '#FFFFFF'}
+                      stroke="#5F7A57"
                       strokeWidth="2"
                     />
                     <text
@@ -267,16 +211,16 @@ export function DiaryCover({
           </div>
 
           {/* Handwritten Motivational Quote */}
-          <p className="mt-5 text-center font-hand text-2xl leading-snug text-[#5a6c59] sm:text-[26px]">
-            “One calm page a day builds a career you are proud of.”
+          <p className="text-center font-hand text-2xl leading-snug text-sage-dark sm:text-[26px]">
+            “Progress matters more than perfection.”
           </p>
 
           {/* Primary Open Action */}
-          <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:justify-center">
             <button
               type="button"
               onClick={() => onOpenDiary(targetDate)}
-              className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-sage-dark px-7 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-sage"
+              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-sage-dark px-8 py-3 text-sm font-semibold text-white transition hover:bg-sage"
             >
               <BookOpen className="h-4 w-4" />
               <span>
