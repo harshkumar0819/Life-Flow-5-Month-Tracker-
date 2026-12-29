@@ -445,6 +445,7 @@ function mergeDayEntry(
       const repNewer = lTime >= rTime ? l : r;
       const repOlder = lTime >= rTime ? r : l;
       return {
+        todaysWork: pickText(repNewer.todaysWork, repOlder.todaysWork),
         topicsLearned: pickText(repNewer.topicsLearned, repOlder.topicsLearned),
         practicalWork: pickText(repNewer.practicalWork, repOlder.practicalWork),
         tasksCompleted: pickText(repNewer.tasksCompleted, repOlder.tasksCompleted),

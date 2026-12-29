@@ -7,8 +7,8 @@ import {
 import { normalizeJournalState } from '../lib/storage';
 import { mergeJournalStates } from '../lib/syncMerge';
 
-describe('College Training Diary Report Generator & Sync', () => {
-  it('generates clean, complete 8-field reports for all 132 training days', () => {
+describe('College Industrial Training Diary (Simple Student Format & Sync)', () => {
+  it('generates honest, readable, one-page-A4 diary entries for all 132 days', () => {
     const plans = getAllDayPlans();
     const empty = normalizeJournalState(null);
     expect(plans).toHaveLength(132);
@@ -17,52 +17,71 @@ describe('College Training Diary Report Generator & Sync', () => {
       const r = buildSuggestedCollegeReport(plan.date, empty);
       expect(r.dayNumber).toBe(plan.dayNumber);
       expect(r.dateHeading.length).toBeGreaterThan(5);
-      expect(r.topicsLearned.length).toBeGreaterThan(5);
-      expect(r.practicalWork.length).toBeGreaterThan(5);
-      expect(r.tasksCompleted).toBe('None marked completed yet today.');
-      expect(r.projectWork.length).toBeGreaterThan(5);
-      expect(r.whatILearned.length).toBeGreaterThan(5);
-      expect(r.totalHours).toContain('0h 00m completed');
-      expect(r.tomorrowPlan.length).toBeGreaterThan(5);
+      // When nothing is completed, NEVER claims work was done
+      expect(r.todaysWork.toLowerCase()).toContain('no tasks have been marked as completed yet');
+      expect(r.practicalWork.toLowerCase()).toContain('no practical tasks have been marked as completed yet');
+      expect(r.totalHours).toBe('Not logged yet');
+      expect(r.topicsLearned.split('\n').length).toBeLessThanOrEqual(4);
+      expect(r.practicalWork.split('\n').length).toBeLessThanOrEqual(4);
+      expect(r.tomorrowPlan.length).toBeGreaterThan(15);
     }
   });
 
-  it('never marks incomplete tasks as completed and reflects actual progress honestly', () => {
+  it('writes natural past-tense student entries strictly from completed tasks', () => {
     const state = normalizeJournalState({
       completedTasks: {
         '2027-01-04:python': true,
+        '2027-01-04:exercise': true,
+        '2027-01-04:dsa': true,
+        '2027-01-04:project': true,
       },
       dayEntries: {
         '2027-01-04': {
-          notes: 'Learned variables and print() formatting.',
+          notes: 'I learned how variables store text and numbers and how print() shows output.',
           reflection: '',
-          recordedMinutes: 95,
-          updatedAt: '2027-01-04T12:00:00.000Z',
+          builtToday: 'the starter spec.md file for my CLI Expense Tracker',
+          recordedMinutes: 210,
+          updatedAt: '2027-01-04T15:00:00.000Z',
         },
       },
     });
 
     const r = buildSuggestedCollegeReport('2027-01-04', state);
-    expect(r.completedCount).toBe(1);
+    expect(r.completedCount).toBe(4);
     expect(r.totalCount).toBe(8);
-    expect(r.tasksCompleted).toContain('Python');
-    expect(r.tasksCompleted).not.toContain('[DSA]');
-    expect(r.tasksCompleted).not.toContain('[Project]');
-    expect(r.totalHours).toBe('1h 35m (logged)');
-    expect(r.whatILearned).toContain('Learned variables');
-    expect(r.tomorrowPlan).toContain('Day 2');
+    expect(r.todaysWork).toContain('Today I worked on');
+    expect(r.todaysWork).toContain('spec.md');
+    expect(r.todaysWork).toContain('left 4 remaining tasks');
+    expect(r.todaysWork.toLowerCase()).not.toContain('english');
+    expect(r.practicalWork).not.toContain('English');
+    expect(r.whatILearned).toContain('variables store text and numbers');
+    expect(r.totalHours).toBe('3h 30m');
+    expect(r.tomorrowPlan).toMatch(/Tomorrow|Next/i);
+    expect(r.tomorrowPlan).toContain('Input/Output');
   });
 
-  it('handles Day 132 gracefully without requesting Day 133', () => {
+  it('handles Day 132 gracefully without referencing Day 133', () => {
     const empty = normalizeJournalState(null);
     const r = buildSuggestedCollegeReport('2027-05-15', empty);
     expect(r.dayNumber).toBe(132);
-    expect(r.tomorrowPlan).toContain('Final Day (Day 132)');
+    expect(r.tomorrowPlan.toLowerCase()).toContain('five-month training period is complete');
   });
 
-  it('preserves and merges saved editable collegeReport across devices safely', () => {
-    expect(hasSavedCollegeReportContent(undefined)).toBe(false);
+  it('varies opening phrasing across consecutive days and preserves todaysWork in syncMerge', () => {
+    const state = normalizeJournalState({
+      completedTasks: {
+        '2027-01-04:python': true,
+        '2027-01-05:python': true,
+        '2027-01-06:python': true,
+      },
+    });
+    const d1 = buildSuggestedCollegeReport('2027-01-04', state).todaysWork;
+    const d2 = buildSuggestedCollegeReport('2027-01-05', state).todaysWork;
+    const d3 = buildSuggestedCollegeReport('2027-01-06', state).todaysWork;
+    expect(d1).not.toBe(d2);
+    expect(d2).not.toBe(d3);
 
+    expect(hasSavedCollegeReportContent(undefined)).toBe(false);
     const local = normalizeJournalState({
       updatedAt: '2027-01-04T14:00:00.000Z',
       dayEntries: {
@@ -71,7 +90,7 @@ describe('College Training Diary Report Generator & Sync', () => {
           reflection: '',
           recordedMinutes: 60,
           collegeReport: {
-            topicsLearned: 'Custom edited topics',
+            todaysWork: 'Custom student paragraph.',
             totalHours: '2h 00m',
             updatedAt: '2027-01-04T14:00:00.000Z',
           },
@@ -79,7 +98,6 @@ describe('College Training Diary Report Generator & Sync', () => {
         },
       },
     });
-
     const remote = normalizeJournalState({
       updatedAt: '2027-01-04T13:00:00.000Z',
       dayEntries: {
@@ -88,20 +106,19 @@ describe('College Training Diary Report Generator & Sync', () => {
           reflection: '',
           recordedMinutes: 60,
           collegeReport: {
-            topicsLearned: 'Older topics',
-            projectWork: 'Created CLI spec.md',
+            todaysWork: 'Old paragraph.',
+            tomorrowPlan: 'Tomorrow I will practise input().',
             updatedAt: '2027-01-04T13:00:00.000Z',
           },
           updatedAt: '2027-01-04T13:00:00.000Z',
         },
       },
     });
-
     const { merged } = mergeJournalStates(local, remote);
-    const report = merged.dayEntries['2027-01-04']?.collegeReport;
-    expect(hasSavedCollegeReportContent(report)).toBe(true);
-    expect(report?.topicsLearned).toBe('Custom edited topics');
-    expect(report?.projectWork).toBe('Created CLI spec.md');
-    expect(report?.totalHours).toBe('2h 00m');
+    const rep = merged.dayEntries['2027-01-04']?.collegeReport;
+    expect(hasSavedCollegeReportContent(rep)).toBe(true);
+    expect(rep?.todaysWork).toBe('Custom student paragraph.');
+    expect(rep?.tomorrowPlan).toBe('Tomorrow I will practise input().');
+    expect(rep?.totalHours).toBe('2h 00m');
   });
 });

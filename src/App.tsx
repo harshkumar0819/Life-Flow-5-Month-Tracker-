@@ -489,7 +489,10 @@ export function App() {
             activeDate={activeDate}
             state={journal.state}
             lastSavedLabel={journal.lastSavedLabel}
-            onSelectDate={handleSelectDate}
+            onSelectDate={(d) => {
+              setActiveDate(d);
+              journal.updatePreferences({ lastOpenedDate: d });
+            }}
             onOpenCalendar={() => setCalendarOpen(true)}
             onUpdateDayEntry={journal.updateDayEntry}
           />

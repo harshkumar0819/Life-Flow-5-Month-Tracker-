@@ -3,9 +3,8 @@ import {
   Calendar,
   ChevronLeft,
   ChevronRight,
-  FileText,
   Printer,
-  Sparkles,
+  RefreshCw,
 } from 'lucide-react';
 import {
   addDays,
@@ -45,26 +44,26 @@ export function CollegeTrainingDiaryView({
 
   const saved = state.dayEntries[activeDate]?.collegeReport;
   const hasSaved = hasSavedCollegeReportContent(saved);
-  const studentName = state.preferences.ownerName.trim() || 'Student';
+  const studentName = state.preferences.ownerName.trim() || 'Student Name';
 
   const currentValues = {
+    todaysWork: saved?.todaysWork ?? suggested.todaysWork,
     topicsLearned: saved?.topicsLearned ?? suggested.topicsLearned,
     practicalWork: saved?.practicalWork ?? suggested.practicalWork,
-    tasksCompleted: saved?.tasksCompleted ?? suggested.tasksCompleted,
-    projectWork: saved?.projectWork ?? suggested.projectWork,
     whatILearned: saved?.whatILearned ?? suggested.whatILearned,
-    totalHours: saved?.totalHours ?? suggested.totalHours,
     tomorrowPlan: saved?.tomorrowPlan ?? suggested.tomorrowPlan,
+    totalHours: saved?.totalHours ?? suggested.totalHours,
   };
 
   const canGoPrev = activeDate > PROGRAM_START_DATE;
   const canGoNext = activeDate < PROGRAM_END_DATE;
 
   const updateField = (
-    key: keyof Omit<CollegeDailyReport, 'updatedAt'>,
+    key: keyof typeof currentValues,
     value: string
   ) => {
     const nextReport: CollegeDailyReport = {
+      ...saved,
       ...currentValues,
       [key]: value,
       updatedAt: new Date().toISOString(),
@@ -75,89 +74,53 @@ export function CollegeTrainingDiaryView({
   const handleGenerateReport = () => {
     if (hasSaved) {
       const ok = window.confirm(
-        `Refresh Day ${suggested.dayNumber}'s College Training Diary fields using today's latest LifeFlow tasks and notes?`
+        `Update Day ${suggested.dayNumber}'s diary entry using your latest completed tasks and notes?`
       );
       if (!ok) return;
     }
 
     const fresh: CollegeDailyReport = {
+      todaysWork: suggested.todaysWork,
       topicsLearned: suggested.topicsLearned,
       practicalWork: suggested.practicalWork,
       tasksCompleted: suggested.tasksCompleted,
       projectWork: suggested.projectWork,
       whatILearned: suggested.whatILearned,
-      totalHours: suggested.totalHours,
       tomorrowPlan: suggested.tomorrowPlan,
+      totalHours: suggested.totalHours,
       updatedAt: new Date().toISOString(),
     };
     onUpdateDayEntry(activeDate, { collegeReport: fresh });
     setNotice(
-      `Generated Day ${suggested.dayNumber} report from your saved LifeFlow data (${suggested.completedCount}/${suggested.totalCount} tasks completed). Every field is editable below.`
+      `Daily report refreshed from your saved work (${suggested.completedCount}/${suggested.totalCount} tasks completed). You can edit any line below.`
     );
     window.setTimeout(() => setNotice(null), 4000);
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
-
-  const fields: {
-    key: keyof Omit<CollegeDailyReport, 'updatedAt'>;
+  const sections: {
+    key: keyof typeof currentValues;
     number: number;
     label: string;
     rows: number;
-    hint?: string;
-    isSingleLine?: boolean;
+    singleLine?: boolean;
   }[] = [
-    {
-      key: 'topicsLearned',
-      number: 2,
-      label: "Today's Topics Learned",
-      rows: 3,
-    },
-    {
-      key: 'practicalWork',
-      number: 3,
-      label: 'Practical Work / Coding Practice',
-      rows: 3,
-    },
-    {
-      key: 'tasksCompleted',
-      number: 4,
-      label: 'Tasks Completed',
-      rows: 3,
-      hint: `${suggested.completedCount} / ${suggested.totalCount} tasks actually marked completed in LifeFlow`,
-    },
-    {
-      key: 'projectWork',
-      number: 5,
-      label: 'Project Work Done',
-      rows: 2,
-    },
-    {
-      key: 'whatILearned',
-      number: 6,
-      label: 'What I Learned Today',
-      rows: 3,
-    },
+    { key: 'todaysWork', number: 2, label: "Today's Work", rows: 3 },
+    { key: 'topicsLearned', number: 3, label: 'Topics Covered', rows: 3 },
+    { key: 'practicalWork', number: 4, label: 'Practical Work', rows: 3 },
+    { key: 'whatILearned', number: 5, label: 'What I Learned', rows: 2 },
+    { key: 'tomorrowPlan', number: 6, label: "Tomorrow's Plan", rows: 2 },
     {
       key: 'totalHours',
       number: 7,
-      label: 'Total Training Hours',
+      label: 'Training Duration',
       rows: 1,
-      isSingleLine: true,
-    },
-    {
-      key: 'tomorrowPlan',
-      number: 8,
-      label: "Tomorrow's Plan",
-      rows: 2,
+      singleLine: true,
     },
   ];
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[820px] space-y-4 animate-page-fade">
-      {/* Screen-only Controls Toolbar */}
+    <div className="mx-auto w-full min-w-0 max-w-[794px] space-y-4 animate-page-fade">
+      {/* Screen-only toolbar */}
       <div className="print-hidden flex flex-col gap-3 rounded-2xl border border-beige bg-sheet p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
@@ -199,13 +162,13 @@ export function CollegeTrainingDiaryView({
             onClick={handleGenerateReport}
             className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-sage/40 bg-sage-soft px-3.5 py-1.5 text-xs font-semibold text-sage-dark transition hover:bg-sage hover:text-white"
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <RefreshCw className="h-3.5 w-3.5" />
             <span>Generate Daily Report</span>
           </button>
 
           <button
             type="button"
-            onClick={handlePrint}
+            onClick={() => window.print()}
             className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-sage-dark px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-sage"
           >
             <Printer className="h-3.5 w-3.5" />
@@ -223,105 +186,88 @@ export function CollegeTrainingDiaryView({
         </div>
       )}
 
-      {/* Printable One-Page A4 College Training Diary Sheet */}
-      <article className="college-print-sheet notebook-book rounded-2xl px-5 py-6 sm:px-8 sm:py-7 space-y-4">
-        <header className="border-b border-beige-strong pb-3.5 flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-sage-dark">
-              5-Month Industrial Training · 4 Jan – 15 May 2027
-            </p>
-            <h1 className="mt-0.5 flex items-center gap-2 font-hand text-4xl font-bold leading-none text-[#373b32]">
-              <FileText className="print-hidden h-6 w-6 text-sage" />
-              <span>College Training Diary</span>
-            </h1>
-            <p className="mt-1 text-xs text-ink-soft">
-              Daily Report · Student: <strong className="text-ink">{studentName}</strong>
-            </p>
-          </div>
-
-          <div className="text-right font-mono text-xs text-ink-soft">
-            <div className="font-semibold text-ink">
-              Day {suggested.dayNumber} of {TOTAL_PROGRAM_DAYS}
-            </div>
-            <div>{suggested.dateHeading}</div>
-            <div className="print-hidden mt-0.5 text-[10.5px] text-ink-muted">
-              {hasSaved ? 'Saved report' : 'Auto-suggested draft'} · {lastSavedLabel}
-            </div>
-          </div>
+      {/* Traditional Printable One-Page A4 College Industrial Training Diary */}
+      <article className="college-print-sheet rounded-xl border border-[#d6c9b4] bg-[#fffdf8] px-6 py-7 sm:px-10 sm:py-8 space-y-5">
+        {/* Clean Formal College Diary Heading */}
+        <header className="college-print-header border-b-2 border-[#373b32]/80 pb-4 text-center space-y-1">
+          <h1 className="font-serif text-2xl font-semibold tracking-tight text-[#2b2e27] sm:text-3xl">
+            College Industrial Training Diary
+          </h1>
+          <p className="text-xs text-[#54594e]">
+            Five-Month Training Period · 4 January 2027 – 15 May 2027
+          </p>
         </header>
 
-        {/* Field 1: Date & Day Number (clean read-only summary row) */}
-        <div className="rounded-lg border border-beige bg-paper/65 px-3.5 py-2 text-xs">
-          <strong className="font-mono uppercase tracking-wider text-ink-muted">
-            1. Date and Day Number:
-          </strong>{' '}
-          <span className="font-medium text-ink">
-            {suggested.dateHeading} — Day {suggested.dayNumber} of {TOTAL_PROGRAM_DAYS}
-          </span>
+        {/* 1. Date and Day Number */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd5c3] pb-3 text-sm text-[#2b2e27]">
+          <p>
+            <strong>1. Date:</strong> {suggested.dateHeading}
+          </p>
+          <p>
+            <strong>Day Number:</strong> Day {suggested.dayNumber} of {TOTAL_PROGRAM_DAYS}
+          </p>
+          <p className="print-hidden w-full text-[11px] text-[#6a7063] sm:w-auto sm:text-right">
+            {hasSaved ? 'Saved entry' : 'Draft suggestion'} · {lastSavedLabel}
+          </p>
         </div>
 
-        {/* Fields 2–8: Editable on screen, clean unclipped text when printed to A4 PDF */}
-        <div className="space-y-3">
-          {fields.map((f) => {
-            const val = currentValues[f.key];
+        {/* 2–7. Simple Handwriting-Friendly Diary Sections */}
+        <div className="space-y-4">
+          {sections.map((sec) => {
+            const val = currentValues[sec.key];
             return (
-              <div
-                key={f.key}
-                className="rounded-lg border border-beige bg-sheet px-3.5 py-2.5"
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-1">
-                  <label
-                    htmlFor={`college-field-${f.key}`}
-                    className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-sage-dark"
-                  >
-                    {f.number}. {f.label}
-                  </label>
-                  {f.hint && (
-                    <span className="text-[10.5px] text-ink-muted">{f.hint}</span>
-                  )}
-                </div>
+              <section key={sec.key} className="space-y-1">
+                <label
+                  htmlFor={`college-diary-${sec.key}`}
+                  className="block font-serif text-[15px] font-semibold text-[#2b2e27]"
+                >
+                  {sec.number}. {sec.label}
+                </label>
 
-                {/* Screen editor */}
-                {f.isSingleLine ? (
+                {sec.singleLine ? (
                   <input
-                    id={`college-field-${f.key}`}
+                    id={`college-diary-${sec.key}`}
                     type="text"
                     value={val}
-                    onChange={(e) => updateField(f.key, e.target.value)}
-                    className="print-hidden mt-1 w-full rounded border border-beige bg-paper/55 px-2.5 py-1.5 text-sm text-ink focus:border-sage focus:outline-none"
+                    onChange={(e) => updateField(sec.key, e.target.value)}
+                    className="print-hidden diary-line-input w-full py-1 text-[14.5px] text-[#2b2e27] focus:border-sage focus:outline-none"
                   />
                 ) : (
                   <textarea
-                    id={`college-field-${f.key}`}
-                    rows={f.rows}
+                    id={`college-diary-${sec.key}`}
+                    rows={sec.rows}
                     value={val}
-                    onChange={(e) => updateField(f.key, e.target.value)}
-                    className="print-hidden mt-1 w-full resize-y rounded border border-beige bg-paper/55 px-2.5 py-1.5 text-[13px] leading-snug text-ink focus:border-sage focus:outline-none"
+                    onChange={(e) => updateField(sec.key, e.target.value)}
+                    className="print-hidden ruled-paper w-full resize-y bg-transparent text-[14.5px] leading-[28px] text-[#2b2e27] focus:outline-none"
                   />
                 )}
 
-                {/* Crisp print-only view so multi-line text never gets cut off on PDF */}
-                <p className="hidden whitespace-pre-wrap pt-1 text-[12px] leading-snug text-[#1f241f] print:block">
+                {/* Crisp unclipped text rendered for A4 printing & PDF saving */}
+                <p className="hidden whitespace-pre-wrap text-[13px] leading-[1.6] text-[#1f231e] print:block">
                   {val.trim() || '—'}
                 </p>
-              </div>
+              </section>
             );
           })}
         </div>
 
-        {/* College Submission Signature Footer (visible in Print / PDF) */}
-        <div className="hidden grid-cols-2 gap-12 border-t border-beige-strong pt-8 text-xs text-[#373b32] print:grid">
-          <div className="border-t border-[#6e7469] pt-1.5 text-center">
-            Student Signature ({studentName})
+        {/* 8. Student Signature and Training Supervisor Signature */}
+        <footer className="college-print-footer grid grid-cols-1 gap-8 border-t border-[#d6c9b4] pt-10 text-xs text-[#373b32] sm:grid-cols-2 print:grid-cols-2 print:pt-12">
+          <div className="space-y-1.5">
+            <div className="border-b border-[#5b6056] h-6" />
+            <p className="font-medium">8a. Student Signature</p>
+            <p className="text-[11px] text-[#5e6358]">{studentName}</p>
           </div>
-          <div className="border-t border-[#6e7469] pt-1.5 text-center">
-            Training Supervisor / Faculty Signature
+          <div className="space-y-1.5">
+            <div className="border-b border-[#5b6056] h-6" />
+            <p className="font-medium">8b. Training Supervisor Signature</p>
+            <p className="text-[11px] text-[#5e6358]">Name / Date / Remarks</p>
           </div>
-        </div>
+        </footer>
       </article>
 
       <p className="print-hidden text-center text-[11px] text-ink-muted">
-        All edits save automatically to this device and sync to Supabase when signed in. Tap <strong>Print / Save as PDF</strong> and choose A4 Portrait for a clean one-page college sheet.
+        Every change saves automatically and syncs to Supabase when signed in. Click <strong>Print / Save as PDF</strong> and choose <strong>A4 Portrait</strong> for a clean single-page diary sheet.
       </p>
     </div>
   );

@@ -1,13 +1,12 @@
-import { getDayPlan, SUBJECT_META } from '../data/curriculum';
+import { getDayPlan } from '../data/curriculum';
 import {
   addDays,
   formatJournalDateHeading,
   formatMinutes,
-  formatShortDate,
   PROGRAM_END_DATE,
 } from '../data/dates';
 import { getDayProgress, getDayRecordedMinutes } from './analytics';
-import { CollegeDailyReport, JournalState } from '../types/journal';
+import { CollegeDailyReport, DailyTask, JournalState } from '../types/journal';
 
 export interface GeneratedCollegeReport extends Required<Omit<CollegeDailyReport, 'updatedAt'>> {
   date: string;
@@ -17,10 +16,66 @@ export interface GeneratedCollegeReport extends Required<Omit<CollegeDailyReport
   totalCount: number;
 }
 
+/** Strips markdown backticks/bold and trims long descriptions into plain, readable English. */
+function cleanPlain(text: string): string {
+  return text
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function shorten(text: string, max = 125): string {
+  const cleaned = cleanPlain(text);
+  if (cleaned.length <= max) return cleaned;
+  const slice = cleaned.slice(0, max - 1);
+  const lastSpace = slice.lastIndexOf(' ');
+  return `${(lastSpace > 40 ? slice.slice(0, lastSpace) : slice).trim()}...`;
+}
+
+function ensureSentence(text: string): string {
+  const cleaned = cleanPlain(text);
+  if (!cleaned) return '';
+  return /[.!?]$/.test(cleaned) ? cleaned : `${cleaned}.`;
+}
+
+/** Joins a short list naturally in English: "a", "a and b", or "a, b, and c". */
+function joinNatural(items: string[]): string {
+  if (items.length === 0) return '';
+  if (items.length === 1) return items[0];
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`;
+}
+
+function humanTaskPhrase(task: DailyTask): string {
+  switch (task.subject) {
+    case 'python':
+      return task.kind === 'exercise'
+        ? 'coding exercises in Python'
+        : 'the main Python lesson';
+    case 'dsa':
+      return 'DSA problem-solving practice';
+    case 'project':
+      return 'project work';
+    case 'english':
+      return 'English communication practice';
+    case 'blender':
+      return 'optional Blender 3D practice';
+    case 'revision':
+      return task.kind === 'github'
+        ? 'saving work to GitHub'
+        : 'revision of earlier topics';
+  }
+}
+
 /**
- * Generates an honest, concise, one-page-A4-friendly daily College Training Diary report
- * from the learner's existing curriculum plan, notes, and ONLY completed tasks.
- * Never marks an incomplete task as completed.
+ * Generates a realistic, simple, natural past-tense College Training Diary entry
+ * written like an ordinary student in a physical college diary.
+ *
+ * Strictly honest:
+ * - Never marks an incomplete task as completed.
+ * - Never invents practical work, completed exercises, or unlogged hours.
+ * - Keeps every entry short enough to fit neatly on one A4 portrait page.
  */
 export function buildSuggestedCollegeReport(
   date: string,
@@ -33,89 +88,178 @@ export function buildSuggestedCollegeReport(
 
   const completedTasks = plan.tasks.filter((t) => Boolean(state.completedTasks[t.id]));
   const completedMinutes = completedTasks.reduce((sum, t) => sum + t.plannedMinutes, 0);
+  const themePlain = cleanPlain(plan.theme);
+  const shortTheme = themePlain.split(':')[0].trim() || themePlain;
 
-  // 2. Today's Topics Learned (compact bullet list)
-  const topicsLearned = [
-    plan.theme,
-    ...plan.subtopics.slice(0, 4).map((s) => `• ${s}`),
-  ].join('\n');
-
-  // 3. Practical Work / Coding Practice (honestly separates completed vs not yet done)
-  const practicalCompleted = completedTasks.filter(
-    (t) => t.subject === 'python' || t.subject === 'dsa' || t.kind === 'exercise'
+  // Deduplicated human phrases of ONLY actually completed tasks
+  const donePhrases = Array.from(new Set(completedTasks.map(humanTaskPhrase)));
+  const mainSubtopic = plan.subtopics[0] ? cleanPlain(plan.subtopics[0]) : shortTheme;
+  const projectDone = completedTasks.some((t) => t.subject === 'project');
+  const dsaDone = completedTasks.some((t) => t.subject === 'dsa');
+  const pythonDone = completedTasks.some(
+    (t) => t.subject === 'python' || t.kind === 'exercise'
   );
-  const practicalLines: string[] = [];
-  if (practicalCompleted.length > 0) {
-    for (const t of practicalCompleted) {
-      practicalLines.push(`• ${t.title} (${t.plannedMinutes} min)`);
+  const englishDone = completedTasks.some((t) => t.subject === 'english');
+  const revisionDone = completedTasks.some((t) => t.subject === 'revision');
+
+  // 2. Today's Work — short natural past-tense student paragraph (varied phrasing across days)
+  let todaysWork: string;
+  if (completedTasks.length === 0 && !entry?.notes?.trim() && !entry?.builtToday?.trim()) {
+    todaysWork = `Today's training session on ${shortTheme} is still in progress. No tasks have been marked as completed yet, so I will update this summary after finishing my study work.`;
+  } else {
+    const doneSummary =
+      donePhrases.length > 0
+        ? joinNatural(donePhrases.slice(0, 4))
+        : 'reading and reviewing my notes';
+    const openers = [
+      `Today I worked on ${shortTheme}, completing ${doneSummary}.`,
+      `During today's training session, I focused on ${mainSubtopic} and completed ${doneSummary}.`,
+      `I continued my training with ${shortTheme}. I finished ${doneSummary}.`,
+      `Today's session covered ${shortTheme}, where I spent my time on ${doneSummary}.`,
+    ];
+    const opening = openers[(plan.dayNumber - 1) % openers.length];
+
+    let closing = '';
+    if (entry?.builtToday?.trim()) {
+      closing = ` For my project, I worked on ${shorten(entry.builtToday, 85)}.`;
+    } else if (projectDone) {
+      closing = ` I also completed today's planned step for my project.`;
+    }
+    if (completedTasks.length < plan.tasks.length) {
+      const left = plan.tasks.length - completedTasks.length;
+      closing += ` I left ${left} remaining ${left === 1 ? 'task' : 'tasks'} to finish later.`;
+    } else {
+      closing += ' I completed all planned tasks for the day and updated my notes.';
+    }
+    todaysWork = `${opening}${closing}`;
+  }
+
+  // 3. Topics Covered — 2 to 4 simple bullet points
+  const topicBullets: string[] = [];
+  if (completedTasks.length === 0) {
+    topicBullets.push(`• Planned topic: ${shorten(themePlain, 95)}`);
+    for (const s of plan.subtopics.slice(0, 2)) {
+      topicBullets.push(`• ${shorten(s, 85)} (planned)`);
     }
   } else {
-    practicalLines.push('No coding/DSA practical tasks marked completed yet.');
+    if (pythonDone) {
+      for (const s of plan.subtopics.slice(0, 2)) {
+        topicBullets.push(`• ${shorten(s, 85)}`);
+      }
+    }
+    if (dsaDone && plan.dsaQuestions[0]) {
+      topicBullets.push(`• DSA pattern: ${cleanPlain(plan.dsaQuestions[0].pattern)}`);
+    }
+    if (projectDone) {
+      topicBullets.push(`• Project step: ${shorten(plan.projectAssignment, 85)}`);
+    }
+    if (englishDone && topicBullets.length < 4) {
+      topicBullets.push('• English speaking and basic vocabulary practice');
+    }
+    if (revisionDone && topicBullets.length < 4) {
+      topicBullets.push('• Revision of previous day topics and GitHub notes');
+    }
+    if (topicBullets.length < 2) {
+      for (const s of plan.subtopics) {
+        const line = `• ${shorten(s, 85)}`;
+        if (!topicBullets.includes(line)) topicBullets.push(line);
+        if (topicBullets.length >= 2) break;
+      }
+    }
   }
-  if (entry?.questionsSolved?.trim()) {
-    practicalLines.push(`Solved: ${entry.questionsSolved.trim()}`);
-  } else if (plan.dsaQuestions[0]) {
-    const dq = plan.dsaQuestions[0];
-    const dsaDone = completedTasks.some((t) => t.subject === 'dsa');
-    practicalLines.push(
-      `DSA: ${dq.title} (${dq.difficulty})${dsaDone ? '' : ' — pending'}`
-    );
-  }
-  const practicalWork = practicalLines.slice(0, 5).join('\n');
+  const topicsLearned = topicBullets.slice(0, 4).join('\n');
 
-  // 4. Tasks Completed (STRICTLY from actually completed tasks — zero fabrication!)
-  const tasksCompleted =
-    completedTasks.length > 0
-      ? completedTasks
-          .map((t) => `• [${SUBJECT_META[t.subject].shortLabel}] ${t.title} (${t.plannedMinutes}m)`)
-          .join('\n')
-      : 'None marked completed yet today.';
-
-  // 5. Project Work Done
-  const projectTaskDone = completedTasks.some((t) => t.subject === 'project');
-  const projectParts: string[] = [];
-  if (entry?.builtToday?.trim()) projectParts.push(entry.builtToday.trim());
-  if (entry?.producedToday?.trim() && entry.producedToday.trim() !== entry.builtToday?.trim()) {
-    projectParts.push(entry.producedToday.trim());
-  }
-  const projectWork =
-    projectParts.length > 0
-      ? projectParts.join(' — ')
-      : projectTaskDone
-        ? plan.projectAssignment
-        : `Not marked completed yet (Planned: ${plan.projectAssignment})`;
-
-  // 6. What I Learned Today
-  const learnedParts: string[] = [];
-  if (entry?.importantConcepts?.trim()) learnedParts.push(entry.importantConcepts.trim());
-  if (entry?.notes?.trim()) learnedParts.push(entry.notes.trim());
-  if (entry?.reflection?.trim()) learnedParts.push(entry.reflection.trim());
-  const whatILearned =
-    learnedParts.length > 0
-      ? learnedParts.join(' ').slice(0, 420)
-      : plan.objective;
-
-  // 7. Total Training Hours (honest: logged time first, else completed tasks' minutes, never full planned if undone!)
-  let totalHours: string;
-  if (recordedMinutes > 0) {
-    totalHours = `${formatMinutes(recordedMinutes)} (logged)`;
-  } else if (completedMinutes > 0) {
-    totalHours = `${formatMinutes(completedMinutes)} (from completed tasks)`;
+  // 4. Practical Work — 2 to 4 simple bullet points describing ONLY actual completed work
+  const practicalBullets: string[] = [];
+  if (completedTasks.length === 0 && !entry?.producedToday?.trim() && !entry?.questionsSolved?.trim()) {
+    practicalBullets.push('• No practical tasks have been marked as completed yet.');
+    practicalBullets.push('• Update this section after finishing your coding or project work.');
   } else {
-    totalHours = `0h 00m completed (planned: ${formatMinutes(plan.totalPlannedMinutes)})`;
+    if (pythonDone && plan.codingExercises[0]) {
+      practicalBullets.push(`• Practised: ${ensureSentence(shorten(plan.codingExercises[0], 95))}`);
+    } else if (pythonDone) {
+      practicalBullets.push(`• Wrote and ran small Python examples for ${shortTheme}.`);
+    }
+    if (entry?.questionsSolved?.trim()) {
+      practicalBullets.push(`• Solved: ${ensureSentence(shorten(entry.questionsSolved, 95))}`);
+    } else if (dsaDone && plan.dsaQuestions[0]) {
+      practicalBullets.push(
+        `• Practised the DSA problem "${cleanPlain(plan.dsaQuestions[0].title)}" (${plan.dsaQuestions[0].difficulty}).`
+      );
+    }
+    if (entry?.producedToday?.trim()) {
+      practicalBullets.push(`• Created: ${ensureSentence(shorten(entry.producedToday, 95))}`);
+    } else if (projectDone) {
+      practicalBullets.push(`• Completed project work: ${ensureSentence(shorten(plan.projectAssignment, 95))}`);
+    }
+    if (englishDone && practicalBullets.length < 4) {
+      practicalBullets.push('• Completed daily English reading, vocabulary, and speaking practice.');
+    }
+    if (revisionDone && practicalBullets.length < 4) {
+      practicalBullets.push('• Revised earlier lessons and committed completed work.');
+    }
+    if (practicalBullets.length === 0) {
+      practicalBullets.push('• Reviewed my completed lesson notes carefully.');
+    }
+  }
+  const practicalWork = practicalBullets.slice(0, 4).join('\n');
+
+  // 5. What I Learned — 1 to 2 simple natural sentences
+  let whatILearned: string;
+  if (entry?.notes?.trim()) {
+    const first = ensureSentence(shorten(entry.notes, 180));
+    const second = entry?.importantConcepts?.trim()
+      ? ` ${ensureSentence(shorten(entry.importantConcepts, 110))}`
+      : '';
+    whatILearned = `${first}${second}`;
+  } else if (entry?.reflection?.trim()) {
+    whatILearned = ensureSentence(shorten(entry.reflection, 220));
+  } else if (entry?.importantConcepts?.trim()) {
+    whatILearned = ensureSentence(shorten(entry.importantConcepts, 220));
+  } else if (completedTasks.length > 0) {
+    whatILearned = `I learned how to ${cleanPlain(plan.objective).charAt(0).toLowerCase()}${cleanPlain(plan.objective).slice(1)}`;
+    whatILearned = ensureSentence(shorten(whatILearned, 210));
+  } else {
+    whatILearned = `No completed learning note saved yet for ${shortTheme}. Write 1–2 sentences here after studying.`;
   }
 
-  // 8. Tomorrow's Plan
+  // 6. Tomorrow's Plan — one short natural sentence
   let tomorrowPlan: string;
   if (entry?.tomorrowPriorities?.trim()) {
-    tomorrowPlan = entry.tomorrowPriorities.trim();
+    tomorrowPlan = ensureSentence(shorten(entry.tomorrowPriorities, 140));
   } else if (date < PROGRAM_END_DATE) {
     const nextPlan = getDayPlan(addDays(date, 1));
-    const nextSub = nextPlan.subtopics[0] ? ` — ${nextPlan.subtopics[0]}` : '';
-    tomorrowPlan = `Day ${nextPlan.dayNumber} (${formatShortDate(nextPlan.date)}): ${nextPlan.theme}${nextSub}`;
+    const nextShort = cleanPlain(nextPlan.theme).split(':')[0].trim() || cleanPlain(nextPlan.theme);
+    const tomorrowPhrases = [
+      `Tomorrow I will study ${nextShort} and practise the next set of exercises.`,
+      `Next, I plan to learn about ${nextShort} and continue my project work.`,
+      `Tomorrow's plan is to move on to ${nextShort} and solve one practice problem.`,
+    ];
+    tomorrowPlan = tomorrowPhrases[plan.dayNumber % tomorrowPhrases.length];
   } else {
-    tomorrowPlan = 'Final Day (Day 132) reached — complete final project review and portfolio summary.';
+    tomorrowPlan = 'My five-month training period is complete, so I will do a final review of my project and notes.';
   }
+
+  // 7. Training Duration — honest logged time or completed tasks only
+  let totalHours: string;
+  if (recordedMinutes > 0) {
+    totalHours = `${formatMinutes(recordedMinutes)}`;
+  } else if (completedMinutes > 0) {
+    totalHours = `${formatMinutes(completedMinutes)} (based on completed tasks)`;
+  } else {
+    totalHours = 'Not logged yet';
+  }
+
+  // Keep backward-compatible tasksCompleted & projectWork populated honestly
+  const tasksCompleted =
+    completedTasks.length > 0
+      ? completedTasks.map((t) => `• ${t.title} (${t.plannedMinutes} min)`).join('\n')
+      : 'No tasks marked as completed yet.';
+  const projectWork = entry?.builtToday?.trim()
+    ? cleanPlain(entry.builtToday)
+    : projectDone
+      ? cleanPlain(plan.projectAssignment)
+      : 'Not marked completed yet.';
 
   return {
     date,
@@ -123,6 +267,7 @@ export function buildSuggestedCollegeReport(
     dateHeading: `${plan.weekday}, ${formatJournalDateHeading(date)}`,
     completedCount: progress.completed,
     totalCount: progress.total,
+    todaysWork,
     topicsLearned,
     practicalWork,
     tasksCompleted,
@@ -136,10 +281,9 @@ export function buildSuggestedCollegeReport(
 export function hasSavedCollegeReportContent(report: CollegeDailyReport | undefined): boolean {
   if (!report) return false;
   return Boolean(
-    report.topicsLearned?.trim() ||
+    report.todaysWork?.trim() ||
+      report.topicsLearned?.trim() ||
       report.practicalWork?.trim() ||
-      report.tasksCompleted?.trim() ||
-      report.projectWork?.trim() ||
       report.whatILearned?.trim() ||
       report.totalHours?.trim() ||
       report.tomorrowPlan?.trim()

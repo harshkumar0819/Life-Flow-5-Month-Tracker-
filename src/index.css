@@ -417,11 +417,20 @@ main pre {
     padding: 0 !important;
   }
 
-  header,
+  header:not(.college-print-header),
   nav,
-  footer,
+  footer:not(.college-print-footer),
   .print-hidden {
     display: none !important;
+  }
+
+  .college-print-header {
+    display: block !important;
+  }
+
+  .college-print-footer {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 
   main {

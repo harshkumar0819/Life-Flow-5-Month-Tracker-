@@ -177,6 +177,7 @@ export interface EnglishRubricState {
 }
 
 export interface CollegeDailyReport {
+  todaysWork?: string;
   topicsLearned?: string;
   practicalWork?: string;
   tasksCompleted?: string;
