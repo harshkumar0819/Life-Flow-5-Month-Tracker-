@@ -25,12 +25,54 @@ function cleanPlain(text: string): string {
     .trim();
 }
 
-function shorten(text: string, max = 125): string {
+/**
+ * Shortens text cleanly for a handwritten one-page A4 college diary.
+ * Prefers complete sentences or clauses, never cuts inside parentheses,
+ * and never leaves trailing commas, articles, or mid-thought "..." fragments.
+ */
+function shorten(text: string, max = 140): string {
   const cleaned = cleanPlain(text);
   if (cleaned.length <= max) return cleaned;
-  const slice = cleaned.slice(0, max - 1);
-  const lastSpace = slice.lastIndexOf(' ');
-  return `${(lastSpace > 40 ? slice.slice(0, lastSpace) : slice).trim()}...`;
+
+  // 1. Prefer ending at a full sentence boundary inside the budget
+  const windowSlice = cleaned.slice(0, max);
+  const sentenceEnd = Math.max(
+    windowSlice.lastIndexOf('. '),
+    windowSlice.lastIndexOf('! '),
+    windowSlice.lastIndexOf('? '),
+    windowSlice.lastIndexOf('; ')
+  );
+  if (sentenceEnd >= Math.min(40, Math.floor(max * 0.4))) {
+    return windowSlice.slice(0, sentenceEnd + 1).replace(/;$/, '.').trim();
+  }
+
+  // 2. Otherwise avoid cutting inside an unclosed parenthetical group like "(add, list, ..."
+  let cut = windowSlice;
+  const openIdx = cut.lastIndexOf('(');
+  const closeIdx = cut.lastIndexOf(')');
+  if (openIdx > closeIdx && openIdx > 32) {
+    cut = cut.slice(0, openIdx).trim();
+  } else {
+    const lastSpace = cut.lastIndexOf(' ');
+    cut = (lastSpace > 40 ? cut.slice(0, lastSpace) : cut).trim();
+  }
+
+  // 3. Remove dangling trailing commas/connectors/articles so sentences read naturally
+  const trailingStopWords = /\s+(?:and|or|to|of|in|on|at|for|with|from|into|over|under|by|via|as|the|a|an|your|my|its|their|that|which|using|listing|confirm|e\.g\.?)$/i;
+  cut = cut.replace(/[,;:\-–—]+$/, '').trim();
+  for (let i = 0; i < 3; i++) {
+    const next = cut.replace(trailingStopWords, '').replace(/[,;:\-–—]+$/, '').trim();
+    if (next === cut || next.length < 25) break;
+    cut = next;
+  }
+
+  // Ensure any leftover parenthesis is balanced
+  if ((cut.match(/\(/g) ?? []).length > (cut.match(/\)/g) ?? []).length) {
+    const idx = cut.lastIndexOf('(');
+    if (idx > 20) cut = cut.slice(0, idx).replace(/[,;:\-–—]+$/, '').trim();
+  }
+
+  return cut;
 }
 
 function ensureSentence(text: string): string {
@@ -151,7 +193,7 @@ export function buildSuggestedCollegeReport(
       topicBullets.push(`• DSA pattern: ${cleanPlain(plan.dsaQuestions[0].pattern)}`);
     }
     if (projectDone) {
-      topicBullets.push(`• Project step: ${shorten(plan.projectAssignment, 85)}`);
+      topicBullets.push(`• Project step: ${shorten(plan.projectAssignment, 120)}`);
     }
     if (englishDone && topicBullets.length < 4) {
       topicBullets.push('• English speaking and basic vocabulary practice');
@@ -176,21 +218,21 @@ export function buildSuggestedCollegeReport(
     practicalBullets.push('• Update this section after finishing your coding or project work.');
   } else {
     if (pythonDone && plan.codingExercises[0]) {
-      practicalBullets.push(`• Practised: ${ensureSentence(shorten(plan.codingExercises[0], 95))}`);
+      practicalBullets.push(`• Practised: ${ensureSentence(shorten(plan.codingExercises[0], 135))}`);
     } else if (pythonDone) {
       practicalBullets.push(`• Wrote and ran small Python examples for ${shortTheme}.`);
     }
     if (entry?.questionsSolved?.trim()) {
-      practicalBullets.push(`• Solved: ${ensureSentence(shorten(entry.questionsSolved, 95))}`);
+      practicalBullets.push(`• Solved: ${ensureSentence(shorten(entry.questionsSolved, 135))}`);
     } else if (dsaDone && plan.dsaQuestions[0]) {
       practicalBullets.push(
         `• Practised the DSA problem "${cleanPlain(plan.dsaQuestions[0].title)}" (${plan.dsaQuestions[0].difficulty}).`
       );
     }
     if (entry?.producedToday?.trim()) {
-      practicalBullets.push(`• Created: ${ensureSentence(shorten(entry.producedToday, 95))}`);
+      practicalBullets.push(`• Created: ${ensureSentence(shorten(entry.producedToday, 135))}`);
     } else if (projectDone) {
-      practicalBullets.push(`• Completed project work: ${ensureSentence(shorten(plan.projectAssignment, 95))}`);
+      practicalBullets.push(`• Completed project work: ${ensureSentence(shorten(plan.projectAssignment, 135))}`);
     }
     if (englishDone && practicalBullets.length < 4) {
       practicalBullets.push('• Completed daily English reading, vocabulary, and speaking practice.');

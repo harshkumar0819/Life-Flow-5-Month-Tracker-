@@ -704,7 +704,14 @@ export function App() {
             open={calendarOpen}
             activeDate={activeDate}
             state={journal.state}
-            onSelect={handleSelectDate}
+            onSelect={(d) => {
+              if (activeTab === 'college' || activeTab === 'reflection') {
+                setActiveDate(d);
+                journal.updatePreferences({ lastOpenedDate: d });
+              } else {
+                handleSelectDate(d);
+              }
+            }}
             onClose={() => setCalendarOpen(false)}
           />
         </Suspense>

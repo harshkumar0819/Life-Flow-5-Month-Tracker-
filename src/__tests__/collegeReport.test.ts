@@ -24,6 +24,20 @@ describe('College Industrial Training Diary (Simple Student Format & Sync)', () 
       expect(r.topicsLearned.split('\n').length).toBeLessThanOrEqual(4);
       expect(r.practicalWork.split('\n').length).toBeLessThanOrEqual(4);
       expect(r.tomorrowPlan.length).toBeGreaterThan(15);
+
+      // Completed-state clean punctuation & balanced parentheses check for every single day
+      const fullState = normalizeJournalState({
+        completedTasks: Object.fromEntries(plan.tasks.map((t) => [t.id, true])),
+        dayEntries: {
+          [plan.date]: { notes: `Studied ${plan.theme}.`, reflection: '', recordedMinutes: 310, updatedAt: `${plan.date}T18:00:00.000Z` },
+        },
+      });
+      const full = buildSuggestedCollegeReport(plan.date, fullState);
+      expect(full.todaysWork).not.toMatch(/\.\.\.\.|,\s*\.\.\./);
+      expect(full.practicalWork).not.toMatch(/\.\.\.\.|,\s*\.\.\./);
+      for (const line of [...full.topicsLearned.split('\n'), ...full.practicalWork.split('\n')]) {
+        expect((line.match(/\(/g) ?? []).length).toBe((line.match(/\)/g) ?? []).length);
+      }
     }
   });
 
