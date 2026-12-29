@@ -48,6 +48,8 @@ import {
 import { computeRewardsSummary, getDayEarnedXP } from '../lib/rewards';
 import { playPageTurnSound } from '../lib/pageTurnSound';
 import { calculateStreakSummary } from '../lib/streaks';
+import { LessonAIContext } from '../lib/aiHelp';
+import { AskAIModal } from './AskAIModal';
 import { FocusModeModal } from './FocusModeModal';
 import {
   ChapterMastery,
@@ -432,6 +434,7 @@ export function DailyJournalView({
   const [showAllSteps, setShowAllSteps] = useState(false);
   const [turnDir, setTurnDir] = useState<'next' | 'prev' | null>(null);
   const [focusOpen, setFocusOpen] = useState(false);
+  const [aiContext, setAiContext] = useState<LessonAIContext | null>(null);
   const [revealFix, setRevealFix] = useState(false);
   const [rewardToast, setRewardToast] = useState<string | null>(null);
   const prevXPRef = useRef<number>(rewards.totalXP);
@@ -1088,6 +1091,28 @@ export function DailyJournalView({
                               </button>
                             );
                           })}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAiContext({
+                                dayNumber: plan.dayNumber,
+                                subject: card.subject,
+                                subjectLabel: card.title,
+                                chapter: card.chapter,
+                                topic: card.topic,
+                                explanation: card.whatLearn,
+                                taskSummary: card.createOrPractise,
+                                codeContext:
+                                  card.starterCode ??
+                                  card.workedExample?.text ??
+                                  card.runAndTest?.runCmd,
+                              })
+                            }
+                            className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-dusty-blue bg-pastel-blue px-3 py-1 text-xs font-semibold text-pastel-blue-ink transition hover:border-sage hover:text-sage-dark sm:ml-auto"
+                          >
+                            <Sparkles className="h-3.5 w-3.5" />
+                            <span>Ask AI</span>
+                          </button>
                         </div>
 
                         {/* Quick mastery stage indicators */}
@@ -2420,6 +2445,12 @@ export function DailyJournalView({
           }
           onUpdateDayEntry(activeDate, { taskConfirmations: nextConfirmations });
         }}
+      />
+
+      <AskAIModal
+        isOpen={Boolean(aiContext)}
+        context={aiContext}
+        onClose={() => setAiContext(null)}
       />
 
       {rewardToast && (

@@ -106,7 +106,7 @@ const MENU_ENTRIES: MenuEntry[] = [
   { id: 'dsa', label: 'DSA Tracker', hint: 'Solved problems & mistakes log', icon: Code2 },
   { id: 'english', label: 'English', hint: 'Word bank, phrases & mocks', icon: MessageCircle },
   { id: 'blender', label: 'Blender 3D', hint: 'Milestones to animated short', icon: Box },
-  { id: 'coach', label: 'AI Study Coach', hint: 'Copyable ChatGPT prompts', icon: Sparkles },
+  { id: 'coach', label: 'AI Help', hint: 'Ask ChatGPT, Claude or Gemini freely', icon: Sparkles },
   { id: 'sync', label: 'Sync & Backup', hint: 'Supabase cloud & JSON export', icon: Settings2 },
 ];
 
@@ -293,6 +293,19 @@ export function App() {
               status={journal.syncStatus}
               onClick={() => handleNavigate('sync')}
             />
+            <button
+              type="button"
+              onClick={() => handleNavigate('coach')}
+              className={`inline-flex min-h-[36px] items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition sm:px-3 ${
+                activeTab === 'coach'
+                  ? 'border-sage-dark bg-sage-dark text-white'
+                  : 'border-dusty-blue bg-pastel-blue text-pastel-blue-ink hover:border-sage hover:text-sage-dark'
+              }`}
+              aria-label="Open AI Help"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">AI Help</span>
+            </button>
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
