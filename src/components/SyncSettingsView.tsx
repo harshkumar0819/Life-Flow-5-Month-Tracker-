@@ -330,6 +330,9 @@ export function SyncSettingsView({
                         ? `Last synced: ${new Date(lastSyncedAt).toLocaleString()}`
                         : 'Protected by Row Level Security (only your account can access your data).'}
                   </div>
+                  <div className="mt-1 font-mono text-[10.5px] text-ink-muted">
+                    ID: {user.id.slice(0, 8)}… · {Object.keys(state.completedTasks).length} completed tasks cached
+                  </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <button

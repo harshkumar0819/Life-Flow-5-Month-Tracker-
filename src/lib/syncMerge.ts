@@ -179,21 +179,38 @@ function mergeSyncMeta(
 
 /**
  * Resolves a boolean toggle between local and remote.
+ * - If both sides have toggle timestamps → latest toggle wins (supports unchecking!).
  * - If neither side has a toggle timestamp → legacy OR union (never wipes old data).
- * - If either side has a timestamp → latest timestamp wins (supports unchecking!).
+ * - If only one side has a toggle timestamp → compare it against the legacy side's
+ *   snapshot updatedAt so an OLDER uncheck can NEVER silently erase a newer or legacy
+ *   completed task while both devices falsely show "Synced".
+ * - On an exact millisecond tie → preserve true (never lose completed progress).
  */
 function mergeBoolWithMeta(
   localVal: boolean | undefined,
   remoteVal: boolean | undefined,
   localTs: string | undefined,
-  remoteTs: string | undefined
+  remoteTs: string | undefined,
+  localFallbackUpdatedAt?: string,
+  remoteFallbackUpdatedAt?: string
 ): boolean {
   const lt = parseTime(localTs);
   const rt = parseTime(remoteTs);
   if (lt === 0 && rt === 0) return Boolean(localVal || remoteVal);
-  if (lt > rt) return Boolean(localVal);
-  if (rt > lt) return Boolean(remoteVal);
-  return Boolean(localVal);
+  if (lt > 0 && rt > 0) {
+    if (lt > rt) return Boolean(localVal);
+    if (rt > lt) return Boolean(remoteVal);
+    return Boolean(localVal || remoteVal);
+  }
+  const localFallback = parseTime(localFallbackUpdatedAt);
+  const remoteFallback = parseTime(remoteFallbackUpdatedAt);
+  if (lt > 0 && rt === 0) {
+    if (remoteVal && !localVal && lt <= remoteFallback) return true;
+    return Boolean(localVal);
+  }
+  // rt > 0 && lt === 0
+  if (localVal && !remoteVal && rt <= localFallback) return true;
+  return Boolean(remoteVal);
 }
 
 /**
@@ -255,7 +272,9 @@ function mergeNotebookChecklist(
   localMap: Partial<Record<SubjectKey, NotebookChecklistState>> | undefined,
   remoteMap: Partial<Record<SubjectKey, NotebookChecklistState>> | undefined,
   localBoolTs: Record<string, string> | undefined,
-  remoteBoolTs: Record<string, string> | undefined
+  remoteBoolTs: Record<string, string> | undefined,
+  localFallbackUpdatedAt?: string,
+  remoteFallbackUpdatedAt?: string
 ): Partial<Record<SubjectKey, NotebookChecklistState>> | undefined {
   if (!localMap && !remoteMap) return undefined;
   const itemKeys: (keyof NotebookChecklistState)[] = [
@@ -280,7 +299,9 @@ function mergeNotebookChecklist(
         localMap?.[subj]?.[k],
         remoteMap?.[subj]?.[k],
         localBoolTs?.[tsKey],
-        remoteBoolTs?.[tsKey]
+        remoteBoolTs?.[tsKey],
+        localFallbackUpdatedAt,
+        remoteFallbackUpdatedAt
       );
       if (val) {
         merged[k] = true;
@@ -461,7 +482,9 @@ function mergeDayEntry(
       localEntry.notebookChecklist,
       remoteEntry.notebookChecklist,
       localMeta?.boolToggles,
-      remoteMeta?.boolToggles
+      remoteMeta?.boolToggles,
+      localEntry.updatedAt,
+      remoteEntry.updatedAt
     ),
     questionAttempts,
     spacedRevisions,
@@ -480,7 +503,9 @@ function mergeProjectChecklist(
   remoteList: ProjectChecklistItem[],
   localBoolTs: Record<string, string> | undefined,
   remoteBoolTs: Record<string, string> | undefined,
-  localIsNewerGlobal: boolean
+  localIsNewerGlobal: boolean,
+  localUpdatedAt?: string,
+  remoteUpdatedAt?: string
 ): ProjectChecklistItem[] {
   const localMap = new Map(localList.map((item) => [item.id, item]));
   const remoteMap = new Map(remoteList.map((item) => [item.id, item]));
@@ -494,7 +519,9 @@ function mergeProjectChecklist(
         l.completed,
         r.completed,
         localBoolTs?.[tsKey],
-        remoteBoolTs?.[tsKey]
+        remoteBoolTs?.[tsKey],
+        localUpdatedAt,
+        remoteUpdatedAt
       );
       out.push({ ...(localIsNewerGlobal ? r : l), ...(localIsNewerGlobal ? l : r), completed });
     } else if (l || r) {
@@ -511,7 +538,9 @@ function mergeProjectBugs(
   mergedMeta: SyncMeta | undefined,
   localMeta: SyncMeta | undefined,
   remoteMeta: SyncMeta | undefined,
-  localIsNewerGlobal: boolean
+  localIsNewerGlobal: boolean,
+  localUpdatedAt?: string,
+  remoteUpdatedAt?: string
 ): ProjectBug[] {
   return mergeByIdWithTombstones(
     localBugs,
@@ -529,7 +558,9 @@ function mergeProjectBugs(
         lBug?.status === 'fixed',
         rBug?.status === 'fixed',
         localMeta?.boolToggles?.[tsKey],
-        remoteMeta?.boolToggles?.[tsKey]
+        remoteMeta?.boolToggles?.[tsKey],
+        localUpdatedAt,
+        remoteUpdatedAt
       );
       return {
         ...o,
@@ -548,7 +579,9 @@ function mergeProjectState(
   mergedMeta: SyncMeta | undefined,
   localMeta: SyncMeta | undefined,
   remoteMeta: SyncMeta | undefined,
-  localIsNewerGlobal: boolean
+  localIsNewerGlobal: boolean,
+  localUpdatedAt?: string,
+  remoteUpdatedAt?: string
 ): ProjectState {
   const newer = localIsNewerGlobal ? localProj : remoteProj;
   const older = localIsNewerGlobal ? remoteProj : localProj;
@@ -562,7 +595,9 @@ function mergeProjectState(
       remoteProj.deliverables,
       lb,
       rb,
-      localIsNewerGlobal
+      localIsNewerGlobal,
+      localUpdatedAt,
+      remoteUpdatedAt
     ),
     features: mergeProjectChecklist(
       projectId,
@@ -571,7 +606,9 @@ function mergeProjectState(
       remoteProj.features,
       lb,
       rb,
-      localIsNewerGlobal
+      localIsNewerGlobal,
+      localUpdatedAt,
+      remoteUpdatedAt
     ),
     tests: mergeProjectChecklist(
       projectId,
@@ -580,7 +617,9 @@ function mergeProjectState(
       remoteProj.tests,
       lb,
       rb,
-      localIsNewerGlobal
+      localIsNewerGlobal,
+      localUpdatedAt,
+      remoteUpdatedAt
     ),
     bugs: mergeProjectBugs(
       projectId,
@@ -589,7 +628,9 @@ function mergeProjectState(
       mergedMeta,
       localMeta,
       remoteMeta,
-      localIsNewerGlobal
+      localIsNewerGlobal,
+      localUpdatedAt,
+      remoteUpdatedAt
     ),
     githubUrl: pickText(newer.githubUrl, older.githubUrl) ?? '',
     deploymentUrl: pickText(newer.deploymentUrl, older.deploymentUrl) ?? '',
@@ -599,19 +640,25 @@ function mergeProjectState(
       localProj.readmeDone,
       remoteProj.readmeDone,
       lb?.[`proj:${projectId}:flag:readmeDone`],
-      rb?.[`proj:${projectId}:flag:readmeDone`]
+      rb?.[`proj:${projectId}:flag:readmeDone`],
+      localUpdatedAt,
+      remoteUpdatedAt
     ),
     screenshotsDone: mergeBoolWithMeta(
       localProj.screenshotsDone,
       remoteProj.screenshotsDone,
       lb?.[`proj:${projectId}:flag:screenshotsDone`],
-      rb?.[`proj:${projectId}:flag:screenshotsDone`]
+      rb?.[`proj:${projectId}:flag:screenshotsDone`],
+      localUpdatedAt,
+      remoteUpdatedAt
     ),
     deployedDone: mergeBoolWithMeta(
       localProj.deployedDone,
       remoteProj.deployedDone,
       lb?.[`proj:${projectId}:flag:deployedDone`],
-      rb?.[`proj:${projectId}:flag:deployedDone`]
+      rb?.[`proj:${projectId}:flag:deployedDone`],
+      localUpdatedAt,
+      remoteUpdatedAt
     ),
     notes: pickText(newer.notes, older.notes) ?? '',
   };
@@ -665,23 +712,43 @@ export function mergeJournalStates(
   const syncMeta = mergeSyncMeta(local.syncMeta, remote.syncMeta);
 
   // 1. completedTasks: timestamp-aware toggle merge (supports unchecking!),
-  // falling back to legacy OR union when neither side has a toggle timestamp.
+  // falling back to snapshot updatedAt / legacy OR union so an older uncheck
+  // can NEVER silently wipe a newer or legacy completed task.
   const completedTasks: Record<string, boolean> = {};
+  const healedTaskToggles: Record<string, string> = { ...(syncMeta?.taskToggles ?? {}) };
+  let taskTogglesHealed = false;
   for (const key of new Set([
     ...Object.keys(local.completedTasks ?? {}),
     ...Object.keys(remote.completedTasks ?? {}),
     ...Object.keys(syncMeta?.taskToggles ?? {}),
   ])) {
+    const lVal = Boolean(local.completedTasks?.[key]);
+    const rVal = Boolean(remote.completedTasks?.[key]);
+    const lTs = local.syncMeta?.taskToggles?.[key];
+    const rTs = remote.syncMeta?.taskToggles?.[key];
     const isDone = mergeBoolWithMeta(
-      Boolean(local.completedTasks?.[key]),
-      Boolean(remote.completedTasks?.[key]),
-      local.syncMeta?.taskToggles?.[key],
-      remote.syncMeta?.taskToggles?.[key]
+      lVal,
+      rVal,
+      lTs,
+      rTs,
+      local.updatedAt,
+      remote.updatedAt
     );
     if (isDone) {
       completedTasks[key] = true;
+      // Self-heal missing toggle timestamp when a newer/legacy checked task beats an older uncheck
+      if (lVal && !rVal && !lTs && rTs) {
+        healedTaskToggles[key] = maxIso(local.updatedAt, rTs);
+        taskTogglesHealed = true;
+      } else if (rVal && !lVal && !rTs && lTs) {
+        healedTaskToggles[key] = maxIso(remote.updatedAt, lTs);
+        taskTogglesHealed = true;
+      }
     }
   }
+  const effectiveSyncMeta: SyncMeta | undefined = taskTogglesHealed
+    ? { ...(syncMeta ?? {}), taskToggles: healedTaskToggles }
+    : syncMeta;
 
   // 2. dayEntries: per-date field-level merge using entry updatedAt timestamps
   const dayEntries: Record<string, DayEntry> = {};
@@ -698,8 +765,8 @@ export function mergeJournalStates(
         l,
         r,
         completedTasks,
-        syncMeta?.taskToggles,
-        syncMeta,
+        effectiveSyncMeta?.taskToggles,
+        effectiveSyncMeta,
         local.syncMeta,
         remote.syncMeta,
         localIsNewer
@@ -802,7 +869,9 @@ export function mergeJournalStates(
           l.completed,
           r.completed,
           local.syncMeta?.boolToggles?.[tsKey],
-          remote.syncMeta?.boolToggles?.[tsKey]
+          remote.syncMeta?.boolToggles?.[tsKey],
+          local.updatedAt,
+          remote.updatedAt
         ),
         notes: pickText(localIsNewer ? l.notes : r.notes, localIsNewer ? r.notes : l.notes) ?? '',
         referenceUrl: pickText(
@@ -840,10 +909,12 @@ export function mergeJournalStates(
         pid,
         l,
         r,
-        syncMeta,
+        effectiveSyncMeta,
         local.syncMeta,
         remote.syncMeta,
-        localIsNewer
+        localIsNewer,
+        local.updatedAt,
+        remote.updatedAt
       );
     } else if (l || r) {
       projects[pid] = (l ?? r)!;
@@ -895,7 +966,9 @@ export function mergeJournalStates(
       Boolean(local.careerChecklist?.[k]),
       Boolean(remote.careerChecklist?.[k]),
       local.syncMeta?.boolToggles?.[tsKey],
-      remote.syncMeta?.boolToggles?.[tsKey]
+      remote.syncMeta?.boolToggles?.[tsKey],
+      local.updatedAt,
+      remote.updatedAt
     );
     if (checked) {
       careerChecklist[k] = true;
@@ -967,7 +1040,7 @@ export function mergeJournalStates(
     jobApplications,
     careerChecklist,
     futureSelf,
-    syncMeta,
+    syncMeta: effectiveSyncMeta,
     preferences,
   };
 

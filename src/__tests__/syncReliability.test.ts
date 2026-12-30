@@ -206,4 +206,54 @@ describe('Production Reliability — Auth Deferral & Cross-Device Deletions/Unch
     });
     expect(hydrated.syncMeta?.taskToggles?.['2027-01-04:python']).toBe('2027-01-04T10:00:00.000Z');
   });
+
+  it('never lets an older uncheck timestamp wipe a newer or legacy checked task, and self-heals taskToggles', () => {
+    const tOlder = '2026-12-30T04:00:00.000Z';
+    const tNewer = '2026-12-30T05:00:00.000Z';
+
+    // Exact reproduced Laptop (checked, no toggle ts, newer updatedAt) vs Mobile (unchecked, older toggle ts)
+    const laptop = createInitialState();
+    laptop.updatedAt = tNewer;
+    laptop.completedTasks = { '2027-01-04:python': true };
+    laptop.syncMeta = undefined;
+
+    const mobile = createInitialState();
+    mobile.updatedAt = tOlder;
+    mobile.completedTasks = {};
+    mobile.syncMeta = { taskToggles: { '2027-01-04:python': tOlder } };
+
+    // Both merge directions must preserve the completed task and heal its timestamp
+    const res1 = mergeJournalStates(laptop, mobile);
+    expect(res1.merged.completedTasks['2027-01-04:python']).toBe(true);
+    expect(res1.merged.syncMeta?.taskToggles?.['2027-01-04:python']).toBe(tNewer);
+    expect(res1.localNeedsPush).toBe(true);
+
+    const res2 = mergeJournalStates(mobile, laptop);
+    expect(res2.merged.completedTasks['2027-01-04:python']).toBe(true);
+    expect(res2.merged.syncMeta?.taskToggles?.['2027-01-04:python']).toBe(tNewer);
+    expect(res2.remoteHadNewData).toBe(true);
+
+    // An intentionally NEWER uncheck (tNewest > laptop.updatedAt) MUST still uncheck
+    const tNewest = '2026-12-30T06:00:00.000Z';
+    const mobileNewerUncheck = createInitialState();
+    mobileNewerUncheck.updatedAt = tNewest;
+    mobileNewerUncheck.completedTasks = {};
+    mobileNewerUncheck.syncMeta = { taskToggles: { '2027-01-04:python': tNewest } };
+
+    const res3 = mergeJournalStates(laptop, mobileNewerUncheck);
+    expect(res3.merged.completedTasks['2027-01-04:python']).toBeUndefined();
+
+    // Exact same-millisecond tie preserves completed status (never drops progress)
+    const tieA = createInitialState();
+    tieA.updatedAt = tNewer;
+    tieA.completedTasks = { '2027-01-04:dsa': true };
+    tieA.syncMeta = { taskToggles: { '2027-01-04:dsa': tNewer } };
+
+    const tieB = createInitialState();
+    tieB.updatedAt = tNewer;
+    tieB.completedTasks = {};
+    tieB.syncMeta = { taskToggles: { '2027-01-04:dsa': tNewer } };
+
+    expect(mergeJournalStates(tieB, tieA).merged.completedTasks['2027-01-04:dsa']).toBe(true);
+  });
 });

@@ -50,6 +50,7 @@ export function useJournal() {
   const [lastSavedLabel, setLastSavedLabel] = useState<string>('Saved locally');
 
   const stateRef = useRef<JournalState>(state);
+  const userRef = useRef<User | null>(user);
   const pushTimerRef = useRef<number | null>(null);
   const retryTimerRef = useRef<number | null>(null);
   const pendingPushRef = useRef(false);
@@ -74,6 +75,7 @@ export function useJournal() {
   useEffect(() => () => clearTimers(), [clearTimers]);
 
   stateRef.current = state;
+  userRef.current = user;
 
   // Always persist immediately to localStorage
   useEffect(() => {
@@ -88,6 +90,10 @@ export function useJournal() {
     lastHydratedUpdatedAtRef.current = null;
     pendingPushRef.current = true;
     retryCountRef.current = 0;
+    if (isSupabaseConfigured && userRef.current) {
+      const isOff = typeof navigator !== 'undefined' && !navigator.onLine;
+      setSyncStatus(isOff ? 'offline' : 'syncing');
+    }
     setState((prev) => {
       const next = updater(prev);
       return { ...next, version: 1, updatedAt: now };
@@ -255,7 +261,7 @@ export function useJournal() {
     pushTimerRef.current = window.setTimeout(() => {
       pushTimerRef.current = null;
       void syncNow(user);
-    }, 900);
+    }, 400);
 
     return () => {
       if (pushTimerRef.current) {
@@ -296,19 +302,34 @@ export function useJournal() {
     };
   }, [user, syncNow]);
 
-  // Automatically pull & merge newer cloud changes when returning to this tab or mobile app
+  // Automatically pull & merge newer cloud changes when returning to this tab/app,
+  // and flush any pending local edit before the tab is hidden or unloaded.
   useEffect(() => {
     if (!isSupabaseConfigured || !user) return;
 
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' || pendingPushRef.current) {
+        void syncNow(user);
+      }
+    };
+    const handleFocus = () => {
+      void syncNow(user);
+    };
+    const handlePageHide = () => {
+      if (pendingPushRef.current) {
         void syncNow(user);
       }
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleFocus);
+    window.addEventListener('pageshow', handleFocus);
+    window.addEventListener('pagehide', handlePageHide);
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('pageshow', handleFocus);
+      window.removeEventListener('pagehide', handlePageHide);
     };
   }, [user, syncNow]);
 
